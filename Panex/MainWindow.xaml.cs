@@ -19,7 +19,7 @@ namespace Panex
     public sealed partial class MainWindow : WindowEx
     {
         private bool _drawerOpen = false;
-        private double _drawerWidth = 820;
+        private Storyboard? _drawerTransition;
         public MainViewModel ViewModel { get; }
 
         private Microsoft.UI.Dispatching.DispatcherQueueTimer _repaintTimer;
@@ -30,10 +30,16 @@ namespace Panex
         public MainWindow()
         {
             this.InitializeComponent();
+            RootGrid.SizeChanged += (_, e) =>
+                CreateDrawer.MaxWidth = Math.Clamp(e.NewSize.Width - 60, 0, 1300);
 
-            this.SetWindowSize(1366, 768);
-            this.MinWidth = 1280;
-            this.MinHeight = 720;
+            var workArea = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+            double scale = this.GetDpiForWindow() / 96.0;
+            double width = Math.Min(1366, workArea.Width / scale);
+            double height = Math.Min(768, workArea.Height / scale);
+            MinWidth = Math.Min(1024, width);
+            MinHeight = Math.Min(600, height);
+            this.SetWindowSize(width, height);
             this.CenterOnScreen();
 
             var iconPath = System.IO.Path.Combine(System.AppContext.BaseDirectory, "Assets", "app.ico");
@@ -66,7 +72,16 @@ namespace Panex
 
             this.RootGrid.Loaded += async (s, e) =>
             {
-                await ViewModel.InitializeDataAsync();
+                try
+                {
+                    await ViewModel.InitializeDataAsync();
+                }
+                catch (Exception ex)
+                {
+                    ViewModel.IsLoading = false;
+                    System.Diagnostics.Debug.WriteLine($"InitializeDataAsync error: {ex}");
+                    ShowAlertDialog($"Failed to initialize physics data:\n{ex.Message}", "Initialization Error");
+                }
             };
 
             ViewModel.RequestRepaint += (s, e) =>
@@ -87,6 +102,8 @@ namespace Panex
                     MaterialListView.SelectionMode = ViewModel.IsCompareMode
                         ? ListViewSelectionMode.None
                         : ListViewSelectionMode.Single;
+                    if (!ViewModel.IsCompareMode)
+                        MaterialListView.SelectedItem = ViewModel.SelectionAfterCompare;
 
                     // Cancel the deferred timer and swap plot data immediately
                     // so the plot doesn't redraw stale curves during its resize pass.
@@ -94,6 +111,14 @@ namespace Panex
                     UpdatePlots();
                 }
             };
+        }
+
+        private void Header_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            bool compact = e.NewSize.Width < 960;
+            Grid.SetRow(ChartToolbar, compact ? 1 : 0);
+            Grid.SetColumnSpan(MaterialSummary, compact ? 2 : 1);
+            ChartToolbar.Margin = compact ? new Thickness(0, 6, 0, 0) : new Thickness(0);
         }
 
         private void ConfigureTitleBar()
@@ -211,20 +236,10 @@ namespace Panex
 
         private void MenuLibrary_Click(object sender, RoutedEventArgs e)
         {
-            if (sender == MenuEpdl)
-            {
-                MenuEpdl.IsChecked = true;
-                MenuXcom.IsChecked = false;
-                if (ActiveDatabaseText != null) ActiveDatabaseText.Text = "LLNL EPDL (EPICS2025)";
-                ViewModel.ChangeDatabaseLibrary("EPDL");
-            }
-            else if (sender == MenuXcom)
-            {
-                MenuXcom.IsChecked = true;
-                MenuEpdl.IsChecked = false;
-                if (ActiveDatabaseText != null) ActiveDatabaseText.Text = "NIST XCOM";
-                ViewModel.ChangeDatabaseLibrary("XCOM");
-            }
+            string active = ViewModel.ChangeDatabaseLibrary(ReferenceEquals(sender, MenuXcom) ? "XCOM" : "EPDL");
+            MenuEpdl.IsChecked = active == "EPDL";
+            MenuXcom.IsChecked = active == "XCOM";
+            ActiveDatabaseText.Text = active == "XCOM" ? MenuXcom.Text : MenuEpdl.Text;
         }
 
         private void OpenDrawerNewButton_Click(object sender, RoutedEventArgs e)
@@ -243,91 +258,84 @@ namespace Panex
 
         private void DrawerScrim_PointerPressed(object sender, PointerRoutedEventArgs e) => CloseDrawer();
 
-        private void CreateMaterial_Click(object sender, RoutedEventArgs e) => CloseDrawer();
-
         private void OpenDrawer()
         {
             if (_drawerOpen) return;
             _drawerOpen = true;
+            CreateDrawer.Visibility = Visibility.Visible;
             DrawerScrim.IsHitTestVisible = true;
+            AnimateDrawer("OpenDrawer");
+        }
 
-            if (OpenDrawerLoadWidthAnim != null) OpenDrawerLoadWidthAnim.To = _drawerWidth;
-            if (OpenDrawerNewWidthAnim != null) OpenDrawerNewWidthAnim.To = _drawerWidth;
-
-            if (RootGrid.DataContext is MainViewModel vm)
+        private void AnimateDrawer(string storyboardName)
+        {
+            // A quick dismissal or reopen should continue from the current opacity.
+            if (_drawerTransition != null)
             {
-                string storyboardName = vm.IsLoadMode ? "OpenDrawerLoad" : "OpenDrawerNew";
-
-                if (RootGrid.Resources[storyboardName] is Storyboard sb)
-                {
-                    sb.Begin();
-                }
+                double opacity = CreateDrawer.Opacity;
+                _drawerTransition.Stop();
+                CreateDrawer.Opacity = opacity;
+                DrawerScrim.Opacity = opacity * 0.5;
             }
+            _drawerTransition = (Storyboard)RootGrid.Resources[storyboardName];
+            _drawerTransition.Begin();
         }
 
         private void OpenDrawerStoryboard_Completed(object sender, object e)
         {
             if (!_drawerOpen) return;
 
-            CreateDrawer.Width = _drawerWidth;
-            DrawerContent.Opacity = 1;
+            CreateDrawer.Opacity = 1;
             DrawerScrim.Opacity = 0.5;
-
-            if (sender is Storyboard sb)
-            {
-                sb.Stop();
-            }
+            _drawerTransition?.Stop();
+            _drawerTransition = null;
+            if (ViewModel.IsLoadMode) LibrarySearchBox.Focus(FocusState.Programmatic);
+            else if (ViewModel.SelectedInputTabIndex == 0) ElementSearchBox.Focus(FocusState.Programmatic);
+            else if (ViewModel.SelectedInputTabIndex == 1) FormulaBox.Focus(FocusState.Programmatic);
+            else MixtureBox.Focus(FocusState.Programmatic);
         }
 
         private void CloseDrawer()
         {
             if (!_drawerOpen) return;
             _drawerOpen = false;
+            ViewModel.IsRenamingCustomMaterial = false;
             DrawerScrim.IsHitTestVisible = false;
-
-            if (RootGrid.Resources["CloseDrawer"] is Storyboard sb)
-            {
-                sb.Begin();
-            }
+            AnimateDrawer("CloseDrawer");
         }
 
         private void CloseDrawerStoryboard_Completed(object sender, object e)
         {
             if (_drawerOpen) return;
 
-            CreateDrawer.Width = 0;
-            DrawerContent.Opacity = 0;
+            CreateDrawer.Visibility = Visibility.Collapsed;
+            CreateDrawer.Opacity = 0;
             DrawerScrim.Opacity = 0;
+            _drawerTransition?.Stop();
+            _drawerTransition = null;
+        }
 
-            if (sender is Storyboard sb)
-            {
-                sb.Stop();
-            }
+        private void DrawerBody_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            // Reserve space for the library tabs, search box and composition preview.
+            LibraryGrid.MaxHeight = Math.Max(200, e.NewSize.Height - 232);
         }
 
         private void LibraryDataGrid_Sorting(object sender, CommunityToolkit.WinUI.UI.Controls.DataGridColumnEventArgs e)
         {
-            if (RootGrid.DataContext is MainViewModel vm)
+            if (e.Column.Tag is not string sortTag) return;
+            bool ascending = e.Column.SortDirection != CommunityToolkit.WinUI.UI.Controls.DataGridSortDirection.Ascending;
+            foreach (var column in LibraryGrid.Columns)
             {
-                bool ascending = true;
-                if (e.Column.SortDirection == null || e.Column.SortDirection == CommunityToolkit.WinUI.UI.Controls.DataGridSortDirection.Descending)
-                {
-                    ascending = true;
-                    e.Column.SortDirection = CommunityToolkit.WinUI.UI.Controls.DataGridSortDirection.Ascending;
-                }
-                else
-                {
-                    ascending = false;
-                    e.Column.SortDirection = CommunityToolkit.WinUI.UI.Controls.DataGridSortDirection.Descending;
-                }
-
-                foreach (var column in ((CommunityToolkit.WinUI.UI.Controls.DataGrid)sender).Columns)
-                {
-                    if (column != e.Column) column.SortDirection = null;
-                }
-
-                vm.SortLibrary(e.Column.Tag.ToString(), ascending);
+                if (column != e.Column) column.SortDirection = null;
             }
+            e.Column.SortDirection = ascending
+                ? CommunityToolkit.WinUI.UI.Controls.DataGridSortDirection.Ascending
+                : CommunityToolkit.WinUI.UI.Controls.DataGridSortDirection.Descending;
+
+            ViewModel.SortLibrary(sortTag, ascending);
+            if (ViewModel.FilteredLibrary.Count > 0)
+                LibraryGrid.ScrollIntoView(ViewModel.FilteredLibrary[0], null);
         }
 
         private async void OnTabChanged(object sender, SelectionChangedEventArgs e)
@@ -348,18 +356,27 @@ namespace Panex
             BuildupPlot.Opacity = 0;
             ZeqPlot.Opacity = 0;
 
-            await Task.Delay(50);
+            try
+            {
+                await Task.Delay(50);
 
-            UpdatePlots();
-            ViewModel.UpdateTablesCommand.Execute(null);
-
-            CrossSectionPlot.Opacity = 1;
-            MacPlot.Opacity = 1;
-            LacPlot.Opacity = 1;
-            DepthPlot.Opacity = 1;
-            ZeffPlot.Opacity = 1;
-            BuildupPlot.Opacity = 1;
-            ZeqPlot.Opacity = 1;
+                if (ViewModel.ShowGrid) ViewModel.UpdateTablesCommand.Execute(null);
+                else UpdatePlots();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"OnTabChanged error: {ex}");
+            }
+            finally
+            {
+                CrossSectionPlot.Opacity = 1;
+                MacPlot.Opacity = 1;
+                LacPlot.Opacity = 1;
+                DepthPlot.Opacity = 1;
+                ZeffPlot.Opacity = 1;
+                BuildupPlot.Opacity = 1;
+                ZeqPlot.Opacity = 1;
+            }
         }
 
         private void MaterialListPanel_PointerPressed(object sender, PointerRoutedEventArgs e)
@@ -381,7 +398,7 @@ namespace Panex
                 _initializedPlots.Add(plot);
 
                 plot.UserInputProcessor.Disable();
-                plot.Menu.Clear();
+                plot.Menu?.Clear();
 
                 var menu = new MenuFlyout();
                 var saveItem = new MenuFlyoutItem
@@ -493,7 +510,7 @@ namespace Panex
                 var position = e.GetCurrentPoint(plotControl).Position;
 
                 // Apply Windows Display Scaling (DPI) so ScottPlot calculates the exact physical pixel
-                double scale = plotControl.XamlRoot.RasterizationScale;
+                double scale = plotControl.XamlRoot?.RasterizationScale ?? 1.0;
                 ScottPlot.Pixel mousePixel = new ScottPlot.Pixel(position.X * scale, position.Y * scale);
                 ScottPlot.Coordinates mouseCoords = plotControl.Plot.GetCoordinates(mousePixel);
 
@@ -512,53 +529,20 @@ namespace Panex
                     return;
                 }
 
-                if (mouseCoords.X < plotControl.Plot.Axes.Bottom.Min || mouseCoords.X > plotControl.Plot.Axes.Bottom.Max)
+                double closestX = mouseCoords.X;
+                if (!double.IsFinite(closestX) || closestX < plotControl.Plot.Axes.Bottom.Min ||
+                    closestX > plotControl.Plot.Axes.Bottom.Max || mouseCoords.Y < plotControl.Plot.Axes.Left.Min ||
+                    mouseCoords.Y > plotControl.Plot.Axes.Left.Max)
                 {
-                    HoverTooltip.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
+                    HideCrosshairAndTooltip(plotControl);
                     return;
-                }
-
-                double targetX = mouseCoords.X;
-                double closestX = targetX;
-                var refCurve = curves[0];
-
-                int index = Array.BinarySearch(refCurve.Xs, targetX);
-                if (index < 0)
-                {
-                    index = ~index;
-                    if (index == 0) closestX = refCurve.Xs[0];
-                    else if (index >= refCurve.Xs.Length) closestX = refCurve.Xs[refCurve.Xs.Length - 1];
-                    else
-                    {
-                        double leftDiff = targetX - refCurve.Xs[index - 1];
-                        double rightDiff = refCurve.Xs[index] - targetX;
-                        closestX = leftDiff < rightDiff ? refCurve.Xs[index - 1] : refCurve.Xs[index];
-                    }
-                }
-                else
-                {
-                    closestX = refCurve.Xs[index];
                 }
 
                 var hoverData = new List<HoverItem>();
                 foreach (var curve in curves)
                 {
-                    int curveIndex = Array.BinarySearch(curve.Xs, closestX);
-
-                    // Fallback to nearest point if floating-point drift misses an exact match
-                    if (curveIndex < 0)
-                    {
-                        curveIndex = ~curveIndex;
-                        if (curveIndex >= curve.Xs.Length) curveIndex = curve.Xs.Length - 1;
-                        else if (curveIndex > 0)
-                        {
-                            double leftDiff = Math.Abs(curve.Xs[curveIndex - 1] - closestX);
-                            double rightDiff = Math.Abs(curve.Xs[curveIndex] - closestX);
-                            if (leftDiff < rightDiff) curveIndex--;
-                        }
-                    }
-
-                    double yVal = curve.Ys[curveIndex];
+                    // Evaluate each visible line at the same cursor energy, in plot coordinates.
+                    if (!curve.TryGetY(closestX, out double yVal)) continue;
                     double displayY = settings.IsYLog ? Math.Pow(10, yVal) : yVal;
 
                     hoverData.Add(new HoverItem
@@ -569,8 +553,14 @@ namespace Panex
                     });
                 }
 
+                if (hoverData.Count == 0)
+                {
+                    HideCrosshairAndTooltip(plotControl);
+                    return;
+                }
+
                 double displayX = settings.IsXLog ? Math.Pow(10, closestX) : closestX;
-                HoverHeader.Text = $"Energy: {displayX:G5} MeV";
+                HoverHeader.Text = $"Energy {displayX:G7} MeV";
 
                 HoverItems.ItemsSource = hoverData;
                 HoverTooltip.Visibility = Microsoft.UI.Xaml.Visibility.Visible;
@@ -587,8 +577,8 @@ namespace Panex
                 if (newX + tooltipWidth > RootGrid.ActualWidth) newX = relativePos.X - tooltipWidth - 20;
                 if (newY + tooltipHeight > RootGrid.ActualHeight) newY = relativePos.Y - tooltipHeight - 20;
 
-                Canvas.SetLeft(HoverTooltip, newX);
-                Canvas.SetTop(HoverTooltip, newY);
+                Canvas.SetLeft(HoverTooltip, Math.Max(0, newX));
+                Canvas.SetTop(HoverTooltip, Math.Max(0, newY));
 
                 ScottPlot.Plottables.VerticalLine? vLine;
                 if (!_plotCrosshairs.TryGetValue(plotControl, out vLine) || !plotControl.Plot.GetPlottables().Contains(vLine))
@@ -638,41 +628,84 @@ namespace Panex
             plot.Refresh();
         }
 
+        private readonly System.Threading.SemaphoreSlim _dialogSemaphore = new(1, 1);
+
         private async void ShowAlertDialog(string message, string title)
         {
-            this.DispatcherQueue.TryEnqueue(async () =>
+            try
             {
-                var dialog = new ContentDialog
-                {
-                    Title = title,
-                    Content = message,
-                    CloseButtonText = "OK",
-                    XamlRoot = this.Content.XamlRoot
-                };
-
-                await dialog.ShowAsync();
-            });
+                await ShowQueuedDialogAsync(title, message, null, "OK");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"ShowAlertDialog error: {ex}");
+            }
         }
 
         private async Task<bool> ShowConfirmationDialog(string title, string message, string primaryButtonText)
         {
-            var tcs = new TaskCompletionSource<bool>();
-            this.DispatcherQueue.TryEnqueue(async () =>
+            try
             {
-                var dialog = new ContentDialog
-                {
-                    Title = title,
-                    Content = message,
-                    PrimaryButtonText = primaryButtonText,
-                    CloseButtonText = "Cancel",
-                    DefaultButton = ContentDialogButton.Close,
-                    XamlRoot = this.Content.XamlRoot
-                };
+                return await ShowQueuedDialogAsync(title, message, primaryButtonText, "Cancel");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"ShowConfirmationDialog error: {ex}");
+                return false;
+            }
+        }
 
-                var result = await dialog.ShowAsync();
-                tcs.SetResult(result == ContentDialogResult.Primary);
+        private Task<bool> ShowQueuedDialogAsync(string title, string message, string? primaryButtonText, string closeButtonText)
+        {
+            var tcs = new TaskCompletionSource<bool>();
+            bool enqueued = this.DispatcherQueue.TryEnqueue(async () =>
+            {
+                bool acquired = false;
+                try
+                {
+                    await _dialogSemaphore.WaitAsync();
+                    acquired = true;
+
+                    var xamlRoot = this.Content?.XamlRoot;
+                    if (xamlRoot == null)
+                    {
+                        tcs.TrySetResult(false);
+                        return;
+                    }
+
+                    var dialog = new ContentDialog
+                    {
+                        RequestedTheme = RootGrid.ActualTheme,
+                        Title = title,
+                        Content = message,
+                        CloseButtonText = closeButtonText,
+                        XamlRoot = xamlRoot
+                    };
+
+                    if (!string.IsNullOrEmpty(primaryButtonText))
+                    {
+                        dialog.PrimaryButtonText = primaryButtonText;
+                        dialog.DefaultButton = ContentDialogButton.Close;
+                    }
+
+                    var result = await dialog.ShowAsync();
+                    tcs.TrySetResult(result == ContentDialogResult.Primary);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"ContentDialog error: {ex}");
+                    tcs.TrySetResult(false);
+                }
+                finally
+                {
+                    if (acquired) _dialogSemaphore.Release();
+                }
             });
-            return await tcs.Task;
+
+            if (!enqueued)
+                tcs.TrySetResult(false);
+
+            return tcs.Task;
         }
 
         private void ThemeToggle_Click(object sender, RoutedEventArgs e)
@@ -775,40 +808,46 @@ namespace Panex
             var activePlot = GetActivePlot();
             if (activePlot == null) return;
 
-            var picker = new Windows.Storage.Pickers.FileSavePicker();
-            var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
-            WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
-
-            picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.PicturesLibrary;
-            picker.FileTypeChoices.Add("Scalable Vector Graphics", new List<string>() { ".svg" });
-            picker.FileTypeChoices.Add("PNG Image", new List<string>() { ".png" });
-
-            string tabSuffix = ViewModel.SelectedMainTabIndex switch
+            try
             {
-                0 => "CrossSection",
-                1 => "MassAttenuation",
-                2 => "LinearAttenuation",
-                3 => "Depths",
-                4 => "EffectiveZ",
-                5 => ViewModel.IsBuildupPlotActive ? "Buildup" : "EquivalentZ",
-                _ => "Plot"
-            };
-            string materialName = ViewModel.IsCompareMode
-                ? "Comparison"
-                : (ViewModel.SelectedMaterial?.Name ?? "Panex");
-            picker.SuggestedFileName = $"{materialName}_{tabSuffix}";
+                var picker = new Windows.Storage.Pickers.FileSavePicker();
+                var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+                WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
 
-            var file = await picker.PickSaveFileAsync();
-            if (file != null)
+                picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.PicturesLibrary;
+                picker.FileTypeChoices.Add("Scalable Vector Graphics", new List<string>() { ".svg" });
+                picker.FileTypeChoices.Add("PNG Image", new List<string>() { ".png" });
+
+                string tabSuffix = ViewModel.SelectedMainTabIndex switch
+                {
+                    0 => "CrossSection",
+                    1 => "MassAttenuation",
+                    2 => "LinearAttenuation",
+                    3 => "Depths",
+                    4 => "EffectiveZ",
+                    5 => ViewModel.IsBuildupPlotActive ? "Buildup" : "EquivalentZ",
+                    _ => "Plot"
+                };
+                string materialName = ViewModel.IsCompareMode
+                    ? "Comparison"
+                    : (ViewModel.SelectedMaterial?.Name ?? "Panex");
+                var invalidChars = System.IO.Path.GetInvalidFileNameChars();
+                string safeMaterialName = string.Concat(materialName.Select(c => Array.IndexOf(invalidChars, c) >= 0 ? '_' : c)).Trim();
+                if (string.IsNullOrWhiteSpace(safeMaterialName)) safeMaterialName = "Panex";
+                picker.SuggestedFileName = $"{safeMaterialName}_{tabSuffix}";
+
+                var file = await picker.PickSaveFileAsync();
+                if (file != null)
+                {
+                    HideCrosshairAndTooltip(activePlot);
+                    ChartViewModel.Export(activePlot.Plot, file.Path);
+                    activePlot.Refresh();
+                }
+            }
+            catch (Exception ex)
             {
-                if (file.FileType == ".svg")
-                {
-                    activePlot.Plot.SaveSvg(file.Path, 800, 600);
-                }
-                else
-                {
-                    activePlot.Plot.SavePng(file.Path, 800, 600);
-                }
+                System.Diagnostics.Debug.WriteLine($"SaveSvg_Click error: {ex}");
+                ShowAlertDialog($"Could not export chart:\n{ex.Message}", "Export Error");
             }
         }
 
@@ -816,15 +855,8 @@ namespace Panex
         {
             if (!_drawerOpen) return;
 
-            double currentWidth = CreateDrawer.Width > 0 ? CreateDrawer.Width : CreateDrawer.ActualWidth;
-            double newWidth = currentWidth - e.HorizontalChange;
-
-            double minWidth = 520;
-            double maxWidth = Math.Max(minWidth, Math.Min(1300, RootGrid.ActualWidth - 120));
-
-            newWidth = Math.Max(minWidth, Math.Min(maxWidth, newWidth));
-            _drawerWidth = newWidth;
-            CreateDrawer.Width = newWidth;
+            double maxWidth = CreateDrawer.MaxWidth;
+            CreateDrawer.Width = Math.Clamp(CreateDrawer.ActualWidth - e.HorizontalChange, Math.Min(520, maxWidth), maxWidth);
         }
     }
 }

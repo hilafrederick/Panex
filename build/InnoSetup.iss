@@ -17,6 +17,21 @@
   #define AppExeName "Panex.exe"
 #endif
 
+#ifndef AppArch
+  #define AppArch "win-x64"
+#endif
+
+#if AppArch == "win-arm64"
+  #define ArchAllowed "arm64"
+  #define ArchInstall64 "arm64"
+#elif AppArch == "win-x86"
+  #define ArchAllowed ""
+  #define ArchInstall64 ""
+#else
+  #define ArchAllowed "x64compatible"
+  #define ArchInstall64 "x64compatible"
+#endif
+
 ; Target the published staging directory
 #ifndef SourcePath
   #define SourcePath "..\dist\staging"
@@ -29,7 +44,7 @@
 
 ; Output executable base filename (without .exe)
 #ifndef OutputBaseName
-  #define OutputBaseName "Panex-v" + AppVersion + "-win-x64-Setup"
+  #define OutputBaseName "Panex-v" + AppVersion + "-" + AppArch + "-Setup"
 #endif
 
 #define AppId "{{91F873F5-87BD-4DD0-B1A1-9929378905B8}"
@@ -48,8 +63,12 @@ OutputDir={#OutputDir}
 OutputBaseFilename={#OutputBaseName}
 Compression=lzma2/ultra
 SolidCompression=yes
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
+#if ArchAllowed != ""
+ArchitecturesAllowed={#ArchAllowed}
+#endif
+#if ArchInstall64 != ""
+ArchitecturesInstallIn64BitMode={#ArchInstall64}
+#endif
 SetupIconFile=..\Panex\Assets\app.ico
 UninstallDisplayIcon={app}\{#AppExeName}
 

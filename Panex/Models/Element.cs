@@ -25,8 +25,6 @@ public class Element
     public Dictionary<double, GpParameters> EbfParameters { get; set; } = new();
     public Dictionary<double, GpParameters> EabfParameters { get; set; } = new();
 
-    public string DisplayName => $"[{Z}] {Name} ({Symbol})";
-
     public CrossSectionCurve? GetPhotoatomicCurve(int c, int s, int x = 0)
     {
         if (_photoatomicCache == null)
@@ -35,7 +33,11 @@ public class Element
             {
                 if (_photoatomicCache == null)
                 {
-                    var dict = PhotoatomicData.ToDictionary(k => (k.C, k.S, k.X));
+                    var dict = new Dictionary<(int C, int S, int X), CrossSectionCurve>();
+                    foreach (var item in PhotoatomicData)
+                    {
+                        dict[(item.C, item.S, item.X)] = item;
+                    }
                     _photoatomicCache = new ConcurrentDictionary<(int C, int S, int X), CrossSectionCurve>(dict);
                 }
             }
@@ -117,21 +119,6 @@ public class Element
         }
 
         return photonuclear + photoatomic;
-    }
-
-    public IEnumerable<(string SubshellName, double EdgeEnergyMeV)> GetAbsorptionEdges()
-    {
-        if (PhotoatomicData == null) yield break;
-
-        var subshells = PhotoatomicData.Where(c => c.C == 73 && c.S == 91);
-
-        foreach (var curve in subshells)
-        {
-            if (curve.Energies.Length > 0)
-            {
-                yield return (curve.SubshellName, curve.Energies[0]);
-            }
-        }
     }
 
     public void ClearPhotoatomicCache()

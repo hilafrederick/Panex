@@ -20,4 +20,6 @@ public class GpParameters
     public double C { get; set; }
     public double D { get; set; }
     public double Xk { get; set; }
+
+    public bool IsValid => B > 0 && Xk > 0;
 }

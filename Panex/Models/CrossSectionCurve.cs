@@ -31,12 +31,12 @@ public class CrossSectionCurve
     private readonly double _xcomThreshold = 0.0;
 
     // XCOM hybrid photoelectric piecewise grids below the K-edge
-    private readonly List<(double[] LogE, double[] LogXs)>? _xcomPiecewiseGrids;
+    private readonly List<(double[] LogE, double[] LogXs, double UpperMeV)>? _xcomPiecewiseGrids;
 
-    public string ReactionName => GetReactionName();
     public string SubshellName => GetSubshellName();
 
-    public CrossSectionCurve(int c, int s, int x, double[] energies, double[] crossSections, bool isXcom = false, List<(double[] E, double[] Xs)>? xcomPiecewiseGrids = null)
+    public CrossSectionCurve(int c, int s, int x, double[] energies, double[] crossSections, bool isXcom = false, List<(double[] E, double[] Xs)>? xcomPiecewiseGrids = null,
+        (int PostIndex, double EnergyMeV)[]? xcomEdges = null)
     {
         C = c;
         S = s;
@@ -86,9 +86,14 @@ public class CrossSectionCurve
                 return;
             }
 
-            // Exclude non-positive points before log transform and deduplicate coincident energies that make the spline singular
+            // In XCOM the knot immediately before each IDG entry is for the
+            // absorption step. Keep the public grid, but omit that knot when
+            // fitting the smooth scattering channels, as in XCOM.f, loop 360.
+            var preEdge = (C == 71 || C == 72) && xcomEdges != null
+                ? xcomEdges.Select(edge => edge.PostIndex - 1).ToHashSet()
+                : null;
             var validGeneralPoints = Energies.Zip(CrossSections, (E, Xs) => new { E, Xs })
-                                              .Where(p => p.E > 0 && p.Xs > 0)
+                                              .Where((p, i) => p.E > 0 && p.Xs > 0 && preEdge?.Contains(i) != true)
                                               .GroupBy(p => p.E)
                                               .Select(g => g.First())
                                               .ToList();
@@ -110,17 +115,24 @@ public class CrossSectionCurve
 
             if (xcomPiecewiseGrids != null && xcomPiecewiseGrids.Count > 0)
             {
-                _xcomPiecewiseGrids = xcomPiecewiseGrids.Select(g => (
-                    g.E.Select(x => Math.Log(x)).ToArray(),
-                    g.Xs.Select(x => Math.Log(x)).ToArray()
+                // Piecewise intervals ascend in energy. The header descends and
+                // stores the physical boundaries more precisely than their knots.
+                _xcomPiecewiseGrids = xcomPiecewiseGrids.Select((g, i) => (
+                    g.E.Select(e => Math.Log(e)).ToArray(),
+                    g.Xs.Select(v => Math.Log(v)).ToArray(),
+                    xcomEdges is { Length: > 0 } ? xcomEdges[^(i + 1)].EnergyMeV : g.E[^1]
                 )).ToList();
 
-                double xcomEcut = xcomPiecewiseGrids.Last().E.Last(); // Highest absorption edge (K-edge)
-
-                // Tolerance includes the post-edge knot at the top of the K-edge discontinuity
+                // Fit the high-energy branch starting at the post-K-edge sample.
+                // Use the unfiltered index even when the two edge energies coincide.
+                int start = xcomEdges is { Length: > 0 }
+                    ? xcomEdges[0].PostIndex
+                    : Array.FindIndex(Energies, e => e >= _xcomPiecewiseGrids[^1].UpperMeV);
+                if (start < 0) throw new ArgumentException("Missing XCOM post-edge data.");
                 var truncatedGrid = Energies.Zip(CrossSections, (E, Xs) => new { E, Xs })
-                                            .Where(p => p.E > 0 && p.Xs > 0 && p.E >= xcomEcut * 0.999999)
-                                            .GroupBy(p => Math.Round(p.E, 6))
+                                            .Skip(start)
+                                            .Where(p => p.E > 0 && p.Xs > 0)
+                                            .GroupBy(p => p.E)
                                             .Select(g => g.Last())
                                             .ToList();
                 if (truncatedGrid.Count >= 2)
@@ -178,17 +190,13 @@ public class CrossSectionCurve
         // XCOM photoelectric hybrid: log-log linear below K-edge, cubic spline above
         if (_xcomPiecewiseGrids != null)
         {
-            if (targetLogE < _xcomPiecewiseGrids.Last().LogE.Last() - 1e-10)
+            foreach (var grid in _xcomPiecewiseGrids)
             {
-                var grid = _xcomPiecewiseGrids.FirstOrDefault(g => targetLogE < g.LogE.Last() - 1e-10);
-                if (grid.LogE == null || grid.LogXs == null) grid = _xcomPiecewiseGrids.Last();
-
-                return Math.Exp(LogLogLinear(targetLogE, grid.LogE, grid.LogXs));
+                // Treat equality (including one-ULP unit-conversion drift) as post-edge.
+                if (energyMeV < Math.BitDecrement(grid.UpperMeV))
+                    return Math.Exp(LogLogLinear(targetLogE, grid.LogE, grid.LogXs));
             }
-            else
-            {
-                return _spline != null ? Math.Exp(_spline.Evaluate(targetLogE)) : 0.0;
-            }
+            return _spline != null ? Math.Exp(_spline.Evaluate(targetLogE)) : 0.0;
         }
 
         if (_spline != null)
@@ -269,19 +277,6 @@ public class CrossSectionCurve
         if (x1 <= x0) return y0;
 
         return y0 + (targetLogE - x0) * ((y1 - y0) / (x1 - x0));
-    }
-
-    private string GetReactionName()
-    {
-        return C switch
-        {
-            71 => "Coherent Scattering",
-            72 => "Incoherent Scattering",
-            73 => "Photoelectric Effect",
-            74 => "Pair Production (Nuclear Field)",
-            75 => "Pair Production (Electron Field)",
-            _ => $"Unknown Reaction (C={C})"
-        };
     }
 
     private string GetSubshellName()

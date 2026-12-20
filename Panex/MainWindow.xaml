@@ -20,7 +20,7 @@
         <MicaBackdrop />
     </winuiex:WindowEx.SystemBackdrop>
 
-    <Grid x:Name="RootGrid" MinWidth="1280" MinHeight="720" KeyDown="RootGrid_KeyDown" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+    <Grid x:Name="RootGrid" KeyDown="RootGrid_KeyDown" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
 
         <Grid.DataContext>
             <vm:MainViewModel/>
@@ -29,7 +29,6 @@
         <Grid.Resources>
             <local:BoolToVisibilityConverter x:Key="BoolToVisConverter"/>
             <local:InverseBooleanConverter x:Key="InverseBoolConverter"/>
-            <local:BuildupFactorTypeToBoolConverter x:Key="BuildupFactorTypeToBoolConverter" />
             <converters:StringFormatConverter x:Key="StringFormatConverter"/>
 
             <!-- Fluent Segmented Pill RadioButton Style -->
@@ -108,34 +107,15 @@
                 </Setter>
             </Style>
 
-            <Storyboard x:Key="OpenDrawerLoad" Completed="OpenDrawerStoryboard_Completed">
-                <DoubleAnimation x:Name="OpenDrawerLoadWidthAnim" EnableDependentAnimation="True" Storyboard.TargetName="CreateDrawer" Storyboard.TargetProperty="Width" To="820" Duration="0:0:0.32">
-                    <DoubleAnimation.EasingFunction>
-                        <QuarticEase EasingMode="EaseOut"/>
-                    </DoubleAnimation.EasingFunction>
-                </DoubleAnimation>
-                <DoubleAnimation Storyboard.TargetName="DrawerContent" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.35" BeginTime="0:0:0.08"/>
-                <DoubleAnimation Storyboard.TargetName="DrawerScrim" Storyboard.TargetProperty="Opacity" To="0.5" Duration="0:0:0.3"/>
-            </Storyboard>
-
-            <Storyboard x:Key="OpenDrawerNew" Completed="OpenDrawerStoryboard_Completed">
-                <DoubleAnimation x:Name="OpenDrawerNewWidthAnim" EnableDependentAnimation="True" Storyboard.TargetName="CreateDrawer" Storyboard.TargetProperty="Width" To="820" Duration="0:0:0.32">
-                    <DoubleAnimation.EasingFunction>
-                        <QuarticEase EasingMode="EaseOut"/>
-                    </DoubleAnimation.EasingFunction>
-                </DoubleAnimation>
-                <DoubleAnimation Storyboard.TargetName="DrawerContent" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.35" BeginTime="0:0:0.08"/>
-                <DoubleAnimation Storyboard.TargetName="DrawerScrim" Storyboard.TargetProperty="Opacity" To="0.5" Duration="0:0:0.3"/>
+            <!-- Keep the table at its final width throughout the transition. -->
+            <Storyboard x:Key="OpenDrawer" Completed="OpenDrawerStoryboard_Completed">
+                <DoubleAnimation Storyboard.TargetName="CreateDrawer" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.14"/>
+                <DoubleAnimation Storyboard.TargetName="DrawerScrim" Storyboard.TargetProperty="Opacity" To="0.5" Duration="0:0:0.14"/>
             </Storyboard>
 
             <Storyboard x:Key="CloseDrawer" Completed="CloseDrawerStoryboard_Completed">
-                <DoubleAnimation EnableDependentAnimation="True" Storyboard.TargetName="CreateDrawer" Storyboard.TargetProperty="Width" To="0" Duration="0:0:0.18">
-                    <DoubleAnimation.EasingFunction>
-                        <CubicEase EasingMode="EaseIn"/>
-                    </DoubleAnimation.EasingFunction>
-                </DoubleAnimation>
-                <DoubleAnimation Storyboard.TargetName="DrawerContent" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.1"/>
-                <DoubleAnimation Storyboard.TargetName="DrawerScrim" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15"/>
+                <DoubleAnimation Storyboard.TargetName="CreateDrawer" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.1"/>
+                <DoubleAnimation Storyboard.TargetName="DrawerScrim" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.1"/>
             </Storyboard>
         </Grid.Resources>
 
@@ -163,7 +143,7 @@
             </Grid>
 
             <StackPanel x:Name="TitleBarUtilitiesPanel" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8" Margin="0,0,8,0">
-                <DropDownButton x:Name="DatabaseSelectorButton"
+                <DropDownButton x:Name="DatabaseSelectorButton" IsEnabled="{Binding IsLoading, Converter={StaticResource InverseBoolConverter}}"
                                 Padding="10,4"
                                 CornerRadius="14"
                                 Background="{ThemeResource ControlFillColorDefaultBrush}"
@@ -204,7 +184,7 @@
         <!-- Main Workspace -->
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="260" MinWidth="180" MaxWidth="400" x:Name="SidebarColumn"/>
+                <ColumnDefinition Width="260" MinWidth="244" MaxWidth="380" x:Name="SidebarColumn"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
@@ -220,17 +200,17 @@
 
                     <Border Grid.Row="0" Padding="12,8" BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
                         <Grid>
-                            <TextBlock Text="MATERIALS" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center"/>
+                            <TextBlock Text="Materials" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center"/>
 
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="2">
                                 <ToggleButton Content="Compare" IsChecked="{Binding IsCompareMode, Mode=TwoWay}" IsEnabled="{Binding HasMaterials}" Padding="8,4" FontSize="11" FontWeight="SemiBold" CornerRadius="4" ToolTipService.ToolTip="Toggle Multi-Material Comparison Mode" />
 
                                 <Border Width="1" Height="14" Background="{ThemeResource SurfaceStrokeColorDefaultBrush}" Margin="4,0"/>
 
-                                <Button Click="OpenDrawerNewButton_Click" Padding="6,4" Background="Transparent" BorderThickness="0" ToolTipService.ToolTip="Create a new material">
+                                <Button Click="OpenDrawerNewButton_Click" AutomationProperties.Name="Create material" Padding="6,4" Background="Transparent" BorderThickness="0" ToolTipService.ToolTip="Create a new material">
                                     <FontIcon Glyph="&#xE710;" FontSize="13"/>
                                 </Button>
-                                <Button Click="OpenDrawerLoadButton_Click" Padding="6,4" Background="Transparent" BorderThickness="0" ToolTipService.ToolTip="Load from Library">
+                                <Button Click="OpenDrawerLoadButton_Click" AutomationProperties.Name="Load from library" Padding="6,4" Background="Transparent" BorderThickness="0" ToolTipService.ToolTip="Load from Library">
                                     <FontIcon Glyph="&#xE838;" FontSize="13"/>
                                 </Button>
                             </StackPanel>
@@ -248,7 +228,7 @@
                                                     <FontIcon Glyph="&#xE74E;"/>
                                                 </MenuFlyoutItem.Icon>
                                             </MenuFlyoutItem>
-                                            <MenuFlyoutItem Text="Delete" Command="{Binding DataContext.DeleteMaterialCommand, ElementName=RootGrid}" CommandParameter="{Binding}">
+                                            <MenuFlyoutItem Text="Remove from workspace" Command="{Binding DataContext.DeleteMaterialCommand, ElementName=RootGrid}" CommandParameter="{Binding}">
                                                 <MenuFlyoutItem.Icon>
                                                     <FontIcon Glyph="&#xE74D;"/>
                                                 </MenuFlyoutItem.Icon>
@@ -261,14 +241,14 @@
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
 
-                                    <CheckBox Grid.Column="0" IsChecked="{Binding IsCompared, Mode=TwoWay}" 
+                                    <CheckBox Grid.Column="0" IsChecked="{Binding IsCompared, Mode=TwoWay}" AutomationProperties.Name="{Binding Name}"
                                               Command="{Binding DataContext.ToggleMaterialCompareCommand, ElementName=RootGrid}"
                                               Visibility="{Binding DataContext.IsCompareMode, ElementName=RootGrid, Converter={StaticResource BoolToVisConverter}}"
                                               Margin="0,0,8,0" VerticalAlignment="Center" MinWidth="0"/>
 
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Padding="0,4">
-                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
-                                        <TextBlock Text="{Binding Density, Converter={StaticResource StringFormatConverter}, ConverterParameter='ρ = {0} g/cm³'}" FontSize="10" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                        <TextBlock Text="{Binding Name}" ToolTipService.ToolTip="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
+                                        <TextBlock Text="{Binding DensityLabel}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                     </StackPanel>
                                 </Grid>
                             </DataTemplate>
@@ -277,16 +257,16 @@
 
                     <Border Grid.Row="2" Visibility="{Binding CanDeleteMaterial, Converter={StaticResource BoolToVisConverter}}" BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="8,8">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
-                            <Button Command="{Binding SaveMaterialToLibraryCommand}" Padding="8,4" FontSize="11" ToolTipService.ToolTip="Save to 'My Materials' on disk">
+                            <Button Command="{Binding SaveMaterialToLibraryCommand}" Padding="8,4" FontSize="11" ToolTipService.ToolTip="Save to Custom Materials">
                                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                     <FontIcon Glyph="&#xE74E;" FontSize="11"/>
-                                    <TextBlock Text="Save"/>
+                                    <TextBlock Text="Save to library"/>
                                 </StackPanel>
                             </Button>
                             <Button Command="{Binding DeleteMaterialCommand}" Padding="8,4" FontSize="11" ToolTipService.ToolTip="Remove from active session">
                                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                     <FontIcon Glyph="&#xE74D;" FontSize="11"/>
-                                    <TextBlock Text="Delete"/>
+                                    <TextBlock Text="Remove"/>
                                 </StackPanel>
                             </Button>
                         </StackPanel>
@@ -299,16 +279,20 @@
             <!-- Main Content Area -->
             <Grid Grid.Column="2" Margin="0,4,8,8">
 
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8"
+                            Visibility="{Binding ShowEmptyComparison, Converter={StaticResource BoolToVisConverter}}">
+                    <TextBlock Text="Select materials to compare" Style="{ThemeResource SubtitleTextBlockStyle}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="Check at least one material in the sidebar to see results." Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                </StackPanel>
+
                 <!-- Empty State -->
                 <Border Visibility="{Binding ShowEmptyState, Converter={StaticResource BoolToVisConverter}}">
-                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Opacity="0.85">
-                        <Border Width="88" Height="88" CornerRadius="44" Background="{ThemeResource LayerFillColorDefaultBrush}" BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}" BorderThickness="1" HorizontalAlignment="Center">
-                            <FontIcon Glyph="&#xE945;" FontSize="40" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
-                        </Border>
-                        <TextBlock Text="No material selected" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,16,0,8"/>
-                        <TextBlock Text="Select a material from the sidebar, or create a new one to get started." HorizontalAlignment="Center" FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,0,0,24"/>
-
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="16">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <TextBlock Text="Choose a material to analyze" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                        <TextBlock Text="Create an element, compound, or mixture, or load a reference material."
+                                   TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" FontSize="14"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,0,0,24"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="12">
                             <Button Style="{ThemeResource AccentButtonStyle}"
                                     Padding="24,12"
                                     FontSize="14"
@@ -316,7 +300,7 @@
                                     Click="OpenDrawerNewButton_Click">
                                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                     <FontIcon Glyph="&#xE710;" FontSize="14"/>
-                                    <TextBlock Text="Create New Material"/>
+                                    <TextBlock Text="Create material"/>
                                 </StackPanel>
                             </Button>
 
@@ -326,7 +310,7 @@
                                     Click="OpenDrawerLoadButton_Click">
                                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                     <FontIcon Glyph="&#xE838;" FontSize="14"/>
-                                    <TextBlock Text="Load from Library"/>
+                                    <TextBlock Text="Load from library"/>
                                 </StackPanel>
                             </Button>
                         </StackPanel>
@@ -342,13 +326,17 @@
 
                     <!-- Material Header Card -->
                     <Border Grid.Row="0" Background="{ThemeResource LayerFillColorDefaultBrush}" BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}" BorderThickness="1" Padding="16,12" Margin="0,0,0,8" CornerRadius="8">
-                        <Grid>
+                        <Grid SizeChanged="Header_SizeChanged">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
 
-                            <Grid Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                            <Grid x:Name="MaterialSummary" Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
 
                                 <StackPanel Visibility="{Binding IsCompareMode, Converter={StaticResource InverseBoolConverter}}">
 
@@ -361,7 +349,7 @@
 
                                     <layout:WrapPanel Orientation="Horizontal" HorizontalSpacing="4" VerticalSpacing="4" Margin="0,4,0,0" VerticalAlignment="Center">
 
-                                        <TextBlock Text="{Binding SelectedMaterial.Density, Converter={StaticResource StringFormatConverter}, ConverterParameter='ρ = {0} g/cm³'}" 
+                                        <TextBlock Text="{Binding SelectedMaterial.DensityLabel}"
                                                    FontSize="13" 
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" 
                                                    VerticalAlignment="Center"
@@ -378,7 +366,7 @@
                                                 ToolTipService.ToolTip="View chemical makeup">
                                             <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
                                                 <FontIcon Glyph="&#xE946;" FontSize="12"/>
-                                                <TextBlock Text="View Composition"/>
+                                                <TextBlock Text="Composition"/>
                                             </StackPanel>
                                             <Button.Flyout>
                                                 <Flyout Placement="BottomEdgeAlignedLeft">
@@ -431,7 +419,7 @@
                                                 ToolTipService.ToolTip="View photoelectric X-ray absorption edges">
                                             <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
                                                 <FontIcon Glyph="&#xE945;" FontSize="12"/>
-                                                <TextBlock Text="View Absorption Edges"/>
+                                                <TextBlock Text="Absorption edges"/>
                                             </StackPanel>
                                             <Button.Flyout>
                                                 <Flyout Placement="BottomEdgeAlignedLeft">
@@ -503,13 +491,13 @@
 
                                 <StackPanel Visibility="{Binding IsCompareMode, Converter={StaticResource BoolToVisConverter}}">
                                     <TextBlock Text="Comparison Mode" FontSize="22" FontWeight="Bold" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center"/>
-                                    <TextBlock Text="Check boxes in the sidebar to add materials to the plot." FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,4,0,0"/>
+                                    <TextBlock Text="{Binding ComparisonSummary}" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,4,0,0"/>
                                 </StackPanel>
 
                             </Grid>
 
                             <!-- Right-Aligned Chart Controls Toolbar + Segmented View Switcher -->
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <StackPanel x:Name="ChartToolbar" Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
 
                                 <!-- Chart Toolbar -->
                                 <StackPanel Orientation="Horizontal"
@@ -568,33 +556,46 @@
                                                 </Flyout.FlyoutPresenterStyle>
 
                                                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,12,0">
-                                                    <StackPanel Spacing="12" Width="380">
-                                                        <TextBlock Text="Chart Settings" FontWeight="Bold" FontSize="16"/>
-
-                                                        <TextBlock Text="Scale" FontWeight="SemiBold"/>
-                                                        <ToggleSwitch Header="X-Axis Logarithmic" IsOn="{Binding CurrentPlotSettings.IsXLog, Mode=TwoWay}" />
-                                                        <ToggleSwitch Header="Y-Axis Logarithmic" IsOn="{Binding CurrentPlotSettings.IsYLog, Mode=TwoWay}" />
-
-                                                        <TextBlock Text="Grid Lines" FontWeight="SemiBold" Margin="0,8,0,0"/>
-                                                        <CheckBox Content="Show Major Grid" IsChecked="{Binding CurrentPlotSettings.ShowMajorGrid, Mode=TwoWay}" />
-                                                        <CheckBox Content="Show Minor Grid" IsChecked="{Binding CurrentPlotSettings.ShowMinorGrid, Mode=TwoWay}" />
-
-                                                        <TextBlock Text="Axis Limits" FontWeight="SemiBold" Margin="0,16,0,0"/>
-                                                        <CheckBox Content="Custom X Limits" IsChecked="{Binding CurrentPlotSettings.UseCustomXLimits, Mode=TwoWay}" Margin="0,0,0,-6"/>
-                                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                                            <TextBox Header="Min X" Text="{Binding CurrentPlotSettings.XMin, Mode=TwoWay}" Width="110" IsEnabled="{Binding CurrentPlotSettings.UseCustomXLimits}"/>
-                                                            <TextBox Header="Max X" Text="{Binding CurrentPlotSettings.XMax, Mode=TwoWay}" Width="110" IsEnabled="{Binding CurrentPlotSettings.UseCustomXLimits}"/>
+                                                    <StackPanel Spacing="8" Width="400">
+                                                        <Grid>
+                                                            <TextBlock Text="Chart settings" FontWeight="SemiBold" FontSize="18" VerticalAlignment="Center"/>
+                                                            <Button Content="Reset to defaults" Command="{Binding CurrentPlotSettings.ResetToDefaultsCommand}" HorizontalAlignment="Right"/>
+                                                        </Grid>
+                                                        <StackPanel Orientation="Horizontal" Spacing="36">
+                                                            <StackPanel>
+                                                                <TextBlock Text="Logarithmic scale" FontWeight="SemiBold"/>
+                                                                <CheckBox Content="X-axis" IsChecked="{Binding CurrentPlotSettings.IsXLog, Mode=TwoWay}" />
+                                                                <CheckBox Content="Y-axis" IsChecked="{Binding CurrentPlotSettings.IsYLog, Mode=TwoWay}" />
+                                                            </StackPanel>
+                                                            <StackPanel>
+                                                                <TextBlock Text="Grid lines" FontWeight="SemiBold"/>
+                                                                <CheckBox Content="Major" IsChecked="{Binding CurrentPlotSettings.ShowMajorGrid, Mode=TwoWay}" />
+                                                                <CheckBox Content="Minor" IsChecked="{Binding CurrentPlotSettings.ShowMinorGrid, Mode=TwoWay}" />
+                                                            </StackPanel>
                                                         </StackPanel>
-
-                                                        <CheckBox Content="Custom Y Limits" IsChecked="{Binding CurrentPlotSettings.UseCustomYLimits, Mode=TwoWay}" Margin="0,8,0,-6"/>
-                                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                                            <TextBox Header="Min Y" Text="{Binding CurrentPlotSettings.YMin, Mode=TwoWay}" Width="110" IsEnabled="{Binding CurrentPlotSettings.UseCustomYLimits}"/>
-                                                            <TextBox Header="Max Y" Text="{Binding CurrentPlotSettings.YMax, Mode=TwoWay}" Width="110" IsEnabled="{Binding CurrentPlotSettings.UseCustomYLimits}"/>
-                                                        </StackPanel>
-
-                                                        <Button Content="Reset to Defaults" Command="{Binding CurrentPlotSettings.ResetToDefaultsCommand}" Margin="0,16,0,0" HorizontalAlignment="Stretch"/>
-
-                                                        <TextBlock Text="Active Curve Styles" FontWeight="SemiBold" Margin="0,16,0,8"/>
+                                                        <Grid ColumnSpacing="8" RowSpacing="6">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="130"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <Grid.RowDefinitions>
+                                                                <RowDefinition Height="Auto"/>
+                                                                <RowDefinition Height="Auto"/>
+                                                                <RowDefinition Height="Auto"/>
+                                                            </Grid.RowDefinitions>
+                                                            <TextBlock Text="Custom limits" FontWeight="SemiBold"/>
+                                                            <TextBlock Grid.Column="1" Text="Minimum" FontSize="12"/>
+                                                            <TextBlock Grid.Column="2" Text="Maximum" FontSize="12"/>
+                                                            <CheckBox Grid.Row="1" Content="X-axis (MeV)" IsChecked="{Binding CurrentPlotSettings.UseCustomXLimits, Mode=TwoWay}"/>
+                                                            <NumberBox Grid.Row="1" Grid.Column="1" AutomationProperties.Name="Minimum X" Value="{Binding CurrentPlotSettings.XMin, Mode=TwoWay}" IsEnabled="{Binding CurrentPlotSettings.UseCustomXLimits}"/>
+                                                            <NumberBox Grid.Row="1" Grid.Column="2" AutomationProperties.Name="Maximum X" Value="{Binding CurrentPlotSettings.XMax, Mode=TwoWay}" IsEnabled="{Binding CurrentPlotSettings.UseCustomXLimits}"/>
+                                                            <CheckBox Grid.Row="2" Content="Y-axis" IsChecked="{Binding CurrentPlotSettings.UseCustomYLimits, Mode=TwoWay}"/>
+                                                            <NumberBox Grid.Row="2" Grid.Column="1" AutomationProperties.Name="Minimum Y" Value="{Binding CurrentPlotSettings.YMin, Mode=TwoWay}" IsEnabled="{Binding CurrentPlotSettings.UseCustomYLimits}"/>
+                                                            <NumberBox Grid.Row="2" Grid.Column="2" AutomationProperties.Name="Maximum Y" Value="{Binding CurrentPlotSettings.YMax, Mode=TwoWay}" IsEnabled="{Binding CurrentPlotSettings.UseCustomYLimits}"/>
+                                                        </Grid>
+                                                        <TextBlock Text="{Binding CurrentPlotSettings.RangeHint}" TextWrapping="Wrap" Foreground="{ThemeResource SystemFillColorCautionBrush}" FontSize="12"/>
+                                                        <TextBlock Text="Curve styles" FontWeight="SemiBold"/>
                                                         <ItemsControl ItemsSource="{Binding CurrentPlotSettings.CurveStyles}">
                                                             <ItemsControl.ItemTemplate>
                                                                 <DataTemplate>
@@ -616,7 +617,7 @@
                                                                                   FontSize="11"
                                                                                   DisplayMemberPath="Name" />
 
-                                                                        <DropDownButton Grid.Column="2" Padding="4" Background="Transparent" BorderThickness="1" BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}" Margin="0,0,8,0">
+                                                                        <DropDownButton Grid.Column="2" AutomationProperties.Name="Curve color" Padding="4" Background="Transparent" BorderThickness="1" BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}" Margin="0,0,8,0">
                                                                             <DropDownButton.Content>
                                                                                 <Border Width="16" Height="16" CornerRadius="8">
                                                                                     <Border.Background>
@@ -631,7 +632,7 @@
                                                                             </DropDownButton.Flyout>
                                                                         </DropDownButton>
 
-                                                                        <NumberBox Grid.Column="3" Width="110" Value="{Binding LineWidth, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" SpinButtonPlacementMode="Inline" Minimum="0.5" Maximum="10" SmallChange="0.5" FontSize="11" />
+                                                                        <NumberBox Grid.Column="3" AutomationProperties.Name="Line width" Width="110" Value="{Binding LineWidth, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" SpinButtonPlacementMode="Inline" Minimum="0.5" Maximum="10" SmallChange="0.5" FontSize="11" />
                                                                     </Grid>
                                                                 </DataTemplate>
                                                             </ItemsControl.ItemTemplate>
@@ -710,7 +711,7 @@
                                     </Grid>
                                 </Border>
                                 <Border Grid.Row="1" Padding="8" Visibility="{Binding ShowChart, Converter={StaticResource BoolToVisConverter}}">
-                                    <sp:WinUIPlot x:Name="CrossSectionPlot" Loaded="Plot_Loaded" MinHeight="400" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+                                    <sp:WinUIPlot x:Name="CrossSectionPlot" Loaded="Plot_Loaded" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
                                 </Border>
                                 <controls:PhysicsDataTableControl
                                     Grid.Row="1"
@@ -737,7 +738,7 @@
                                     </Grid>
                                 </Border>
                                 <Border Grid.Row="1" Padding="8" Visibility="{Binding ShowChart, Converter={StaticResource BoolToVisConverter}}">
-                                    <sp:WinUIPlot x:Name="MacPlot" Loaded="Plot_Loaded" MinHeight="400" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+                                    <sp:WinUIPlot x:Name="MacPlot" Loaded="Plot_Loaded" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
                                 </Border>
                                 <controls:PhysicsDataTableControl
                                     Grid.Row="1"
@@ -764,7 +765,7 @@
                                     </Grid>
                                 </Border>
                                 <Border Grid.Row="1" Padding="8" Visibility="{Binding ShowChart, Converter={StaticResource BoolToVisConverter}}">
-                                    <sp:WinUIPlot x:Name="LacPlot" Loaded="Plot_Loaded" MinHeight="400" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+                                    <sp:WinUIPlot x:Name="LacPlot" Loaded="Plot_Loaded" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
                                 </Border>
                                 <controls:PhysicsDataTableControl
                                     Grid.Row="1"
@@ -784,8 +785,9 @@
                                 </Grid.RowDefinitions>
                                 <Border Grid.Row="0" Padding="10,6">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock Text="Calculate Total n-th Value Layer (n): " VerticalAlignment="Center" FontWeight="SemiBold"/>
-                                        <TextBox Text="{Binding NValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="60" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Value layer (n)" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                        <NumberBox Value="{Binding NValue, Mode=TwoWay}" Minimum="1" Width="112" SpinButtonPlacementMode="Inline"
+                                                   AutomationProperties.Name="Value layer divisor" ToolTipService.ToolTip="1 for MFP, 2 for HVL, 10 for TVL" Margin="10,0,0,0" VerticalAlignment="Center"/>
 
                                         <Border Width="1" Height="20" Background="{ThemeResource SurfaceStrokeColorDefaultBrush}" Margin="16,0" />
 
@@ -793,7 +795,7 @@
                                     </StackPanel>
                                 </Border>
                                 <Border Grid.Row="1" Padding="8" Visibility="{Binding ShowChart, Converter={StaticResource BoolToVisConverter}}">
-                                    <sp:WinUIPlot x:Name="DepthPlot" Loaded="Plot_Loaded" MinHeight="400" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+                                    <sp:WinUIPlot x:Name="DepthPlot" Loaded="Plot_Loaded" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
                                 </Border>
                                 <controls:PhysicsDataTableControl
                                     Grid.Row="1"
@@ -829,7 +831,7 @@
                                     </Grid>
                                 </Border>
                                 <Border Grid.Row="1" Padding="8" Visibility="{Binding ShowChart, Converter={StaticResource BoolToVisConverter}}">
-                                    <sp:WinUIPlot x:Name="ZeffPlot" Loaded="Plot_Loaded" MinHeight="400" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+                                    <sp:WinUIPlot x:Name="ZeffPlot" Loaded="Plot_Loaded" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
                                 </Border>
                                 <controls:PhysicsDataTableControl
                                     Grid.Row="1"
@@ -848,9 +850,10 @@
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
                                 <Border Grid.Row="0" Padding="10,6">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="16">
+                                    <StackPanel>
+                                    <layout:WrapPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalSpacing="12" VerticalSpacing="4">
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <TextBlock Text="View Mode:" FontWeight="SemiBold" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="Mode" FontWeight="SemiBold" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                             <RadioButton Content="Exposure (EBF)" IsChecked="{Binding IsEbfMode, Mode=TwoWay}" Margin="0,0,15,0" VerticalAlignment="Center"/>
                                             <RadioButton Content="Energy Absorption (EABF)" IsChecked="{Binding IsEabfMode, Mode=TwoWay}" Margin="0,0,15,0" VerticalAlignment="Center"/>
                                             <RadioButton Content="Equivalent Z (Zeq)" IsChecked="{Binding IsZeqMode, Mode=TwoWay}" VerticalAlignment="Center" Visibility="{Binding ShowChart, Converter={StaticResource BoolToVisConverter}}"/>
@@ -859,19 +862,22 @@
                                         <Border Width="1" Height="20" Background="{ThemeResource SurfaceStrokeColorDefaultBrush}" Margin="8,0" />
 
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <TextBlock Text="Target Depths (MFP):" FontWeight="SemiBold" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                            <TextBox Text="{Binding TargetMfpInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="150" VerticalAlignment="Center" IsEnabled="{Binding IsZeqMode, Converter={StaticResource InverseBoolConverter}}"/>
+                                            <TextBlock Text="Depth (MFP)" FontWeight="SemiBold" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                            <TextBox Text="{Binding TargetMfpInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="185" AutomationProperties.Name="Depths in mean free paths" VerticalAlignment="Center" IsEnabled="{Binding IsZeqMode, Converter={StaticResource InverseBoolConverter}}"/>
                                         </StackPanel>
+                                    </layout:WrapPanel>
+                                    <TextBlock Text="{Binding DepthInputHint}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                               Visibility="{Binding IsZeqMode, Converter={StaticResource InverseBoolConverter}}"/>
                                     </StackPanel>
                                 </Border>
 
                                 <Border Grid.Row="1" Padding="8" Visibility="{Binding ShowChart, Converter={StaticResource BoolToVisConverter}}">
                                     <Grid>
                                         <Grid Visibility="{Binding IsBuildupPlotActive, Converter={StaticResource BoolToVisConverter}}">
-                                            <sp:WinUIPlot x:Name="BuildupPlot" Loaded="Plot_Loaded" MinHeight="400" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+                                            <sp:WinUIPlot x:Name="BuildupPlot" Loaded="Plot_Loaded" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
                                         </Grid>
                                         <Grid Visibility="{Binding IsBuildupPlotActive, Converter={StaticResource InverseBoolConverter}}">
-                                            <sp:WinUIPlot x:Name="ZeqPlot" Loaded="Plot_Loaded" MinHeight="400" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+                                            <sp:WinUIPlot x:Name="ZeqPlot" Loaded="Plot_Loaded" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
                                         </Grid>
                                     </Grid>
                                 </Border>
@@ -903,7 +909,7 @@
         <Border x:Name="DrawerScrim" Grid.Row="1" Background="Black" Opacity="0" IsHitTestVisible="False" PointerPressed="DrawerScrim_PointerPressed"/>
 
         <!-- Unified Add / Load Material Drawer -->
-        <Border x:Name="CreateDrawer" Grid.Row="1" HorizontalAlignment="Right" Width="0" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}" BorderThickness="1,1,0,0" CornerRadius="8,0,0,0">
+        <Border x:Name="CreateDrawer" Grid.Row="1" Visibility="Collapsed" Opacity="0" TabFocusNavigation="Cycle" HorizontalAlignment="Right" Width="820" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}" BorderThickness="1,1,0,0" CornerRadius="8,0,0,0">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -920,7 +926,7 @@
                     </Thumb.Template>
                 </Thumb>
 
-                <Border x:Name="DrawerContent" Grid.Column="1" Opacity="0" Padding="24,20,24,20">
+                <Border Grid.Column="1" Padding="24,20,24,20">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -932,10 +938,10 @@
                         <!-- Drawer Header -->
                         <Grid Grid.Row="0" Margin="0,0,0,14">
                             <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                <FontIcon Glyph="&#xE945;" FontSize="18" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+                                <FontIcon Glyph="&#xE81E;" FontSize="18" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
                                 <TextBlock Text="Material Composer" FontSize="20" FontWeight="Bold" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
-                            <Button Click="CloseDrawerButton_Click" HorizontalAlignment="Right" Padding="8" Background="Transparent" BorderThickness="0" ToolTipService.ToolTip="Close Drawer (Esc)">
+                            <Button Click="CloseDrawerButton_Click" AutomationProperties.Name="Close material composer" HorizontalAlignment="Right" Padding="8" Background="Transparent" BorderThickness="0" ToolTipService.ToolTip="Close Drawer (Esc)">
                                 <FontIcon Glyph="&#xE711;" FontSize="12"/>
                             </Button>
                         </Grid>
@@ -977,7 +983,7 @@
                         </Border>
 
                         <!-- Drawer Body -->
-                        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="0,0,12,0">
+                        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="0,0,12,0" SizeChanged="DrawerBody_SizeChanged">
                             <Grid>
                                 <!-- Mode 1: Browse Library -->
                                 <StackPanel Visibility="{Binding IsLoadMode, Converter={StaticResource BoolToVisConverter}}">
@@ -1000,7 +1006,7 @@
                                             </Grid.ColumnDefinitions>
                                             <Grid Grid.Column="0">
                                                 <FontIcon Glyph="&#xE721;" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="10,0,0,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Canvas.ZIndex="1" IsHitTestVisible="False" FontSize="12"/>
-                                                <TextBox Text="{Binding LibrarySearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Search materials by name..." Padding="30,6,8,6"/>
+                                                <TextBox x:Name="LibrarySearchBox" AutomationProperties.Name="Search materials" Text="{Binding LibrarySearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Search materials by name..." Padding="30,6,8,6"/>
                                             </Grid>
                                             <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="6,0,0,0" Spacing="4" Visibility="{Binding ShowCustomMaterials, Converter={StaticResource BoolToVisConverter}}">
                                                 <Button Command="{Binding BeginRenameCustomMaterialCommand}" Padding="8,6" ToolTipService.ToolTip="Rename custom material">
@@ -1017,7 +1023,7 @@
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBox Grid.Column="0" Text="{Binding SelectedLibraryMaterial.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Padding="8,6"/>
+                                            <TextBox Grid.Column="0" AutomationProperties.Name="Custom material name" Text="{Binding LibraryVM.PendingName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Padding="8,6"/>
                                             <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="6,0,0,0" Spacing="4">
                                                 <Button Command="{Binding SaveCustomMaterialNameCommand}" Padding="10,5" FontSize="11" Style="{ThemeResource AccentButtonStyle}">
                                                     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
@@ -1034,67 +1040,103 @@
                                             </StackPanel>
                                         </Grid>
 
-                                        <dg:DataGrid Grid.Row="1" ItemsSource="{Binding FilteredLibrary}"
+                                        <controls:MaterialLibraryGrid x:Name="LibraryGrid" Grid.Row="1" ItemsSource="{Binding FilteredLibrary}"
+                                            AutomationProperties.Name="Material library"
                                             SelectedItem="{Binding SelectedLibraryMaterial, Mode=TwoWay}"
                                             AutoGenerateColumns="False" IsReadOnly="True"
                                             SelectionMode="Single" HeadersVisibility="Column"
                                             GridLinesVisibility="Horizontal" BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}" 
-                                            BorderThickness="1" MaxHeight="360" VerticalScrollBarVisibility="Auto"
+                                            BorderThickness="1" MaxHeight="252" RowHeight="32" VerticalScrollBarVisibility="Auto" FontSize="13"
                                             Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" RowBackground="Transparent"
                                             CanUserSortColumns="True" Sorting="LibraryDataGrid_Sorting">
                                             <dg:DataGrid.Columns>
-                                                <dg:DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" MinWidth="200" Tag="Name" />
-                                                <dg:DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="Auto" MinWidth="120" Tag="Category" />
-                                                <dg:DataGridTextColumn Header="Density (g/cm³)" Binding="{Binding Density, TargetNullValue='-'}" Width="Auto" MinWidth="130" Tag="Density">
+                                                <dg:DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" MinWidth="200" Tag="Name" SortDirection="Ascending">
+                                                    <dg:DataGridTextColumn.ElementStyle>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Margin" Value="10,0"/>
+                                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                                            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                                            <Setter Property="ToolTipService.ToolTip" Value="{Binding Name}"/>
+                                                        </Style>
+                                                    </dg:DataGridTextColumn.ElementStyle>
+                                                </dg:DataGridTextColumn>
+                                                <dg:DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="190" Tag="Category">
+                                                    <dg:DataGridTextColumn.ElementStyle>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Margin" Value="10,0"/>
+                                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                                            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                                            <Setter Property="ToolTipService.ToolTip" Value="{Binding Category}"/>
+                                                        </Style>
+                                                    </dg:DataGridTextColumn.ElementStyle>
+                                                </dg:DataGridTextColumn>
+                                                <dg:DataGridTextColumn Header="Density (g/cm³)" Binding="{Binding Density, TargetNullValue='-'}" Width="176" MinWidth="130" Tag="Density">
                                                     <dg:DataGridTextColumn.ElementStyle>
                                                         <Style TargetType="TextBlock">
                                                             <Setter Property="HorizontalAlignment" Value="Right"/>
                                                             <Setter Property="Margin" Value="0,0,12,0"/>
+                                                            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                                            <Setter Property="ToolTipService.ToolTip" Value="{Binding Density}"/>
                                                         </Style>
                                                     </dg:DataGridTextColumn.ElementStyle>
                                                 </dg:DataGridTextColumn>
-                                                <dg:DataGridTextColumn Header="Source" Binding="{Binding Reference}" Width="Auto" MinWidth="120" Tag="Reference">
+                                                <dg:DataGridTextColumn Header="Source" Binding="{Binding Reference}" Width="124" MinWidth="120" Tag="Reference">
                                                     <dg:DataGridTextColumn.ElementStyle>
                                                         <Style TargetType="TextBlock">
-                                                            <Setter Property="Foreground" Value="{ThemeResource TextFillColorDisabled}"/>
-                                                            <Setter Property="FontSize" Value="10"/>
+                                                            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                                            <Setter Property="FontSize" Value="12"/>
                                                             <Setter Property="VerticalAlignment" Value="Center"/>
                                                             <Setter Property="Margin" Value="4,0"/>
+                                                            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
                                                             <Setter Property="ToolTipService.ToolTip" Value="{Binding Citation}" />
                                                         </Style>
                                                     </dg:DataGridTextColumn.ElementStyle>
                                                 </dg:DataGridTextColumn>
                                             </dg:DataGrid.Columns>
-                                        </dg:DataGrid>
+                                        </controls:MaterialLibraryGrid>
+                                        <TextBlock Grid.Row="2" Margin="0,14" Text="No material selected. Try another search or switch libraries."
+                                                   TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                   Visibility="{Binding HasSelectedLibraryMaterial, Converter={StaticResource InverseBoolConverter}}"/>
 
-                                        <StackPanel Grid.Row="2" Margin="0,8,0,0" Visibility="{Binding HasSelectedLibraryMaterial, Converter={StaticResource BoolToVisConverter}}">
-                                            <Grid Margin="0,8,0,4">
-                                                <TextBlock Text="Composition (Atom Fraction):" FontWeight="SemiBold" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" FontSize="11" VerticalAlignment="Center"/>
-                                                <Button Command="{Binding CopyPreviewCompositionCommand}" HorizontalAlignment="Right" Padding="6,3" FontSize="11" Background="Transparent" BorderThickness="0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" ToolTipService.ToolTip="Copy composition to clipboard">
-                                                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                                        <FontIcon Glyph="&#xE8C8;" FontSize="11"/>
-                                                        <TextBlock Text="Copy"/>
-                                                    </StackPanel>
-                                                </Button>
-                                            </Grid>
+                                        <Grid Grid.Row="2" ColumnSpacing="24" Margin="0,12,0,0"
+                                              Visibility="{Binding HasSelectedLibraryMaterial, Converter={StaticResource BoolToVisConverter}}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding SelectedLibraryMaterial.Name}" FontWeight="SemiBold"
+                                                           TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{Binding SelectedLibraryMaterial.Name}" />
+                                                <Grid Margin="0,0,0,4">
+                                                    <TextBlock Text="Composition (atom fraction)" FontWeight="SemiBold" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" FontSize="12" VerticalAlignment="Center"/>
+                                                    <Button Command="{Binding CopyPreviewCompositionCommand}" HorizontalAlignment="Right" Padding="6,3" FontSize="12" Background="Transparent" BorderThickness="0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" ToolTipService.ToolTip="Copy composition to clipboard">
+                                                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                            <FontIcon Glyph="&#xE8C8;" FontSize="12"/>
+                                                            <TextBlock Text="Copy"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                </Grid>
 
-                                            <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="120">
-                                                <ItemsControl ItemsSource="{Binding PreviewCompositionTable}">
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate>
-                                                            <StackPanel Orientation="Horizontal" Margin="0,1">
-                                                                <TextBlock Text="{Binding Symbol}" Width="35" FontWeight="Bold" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" FontSize="11"/>
-                                                                <TextBlock Text="{Binding FractionText}" Foreground="{ThemeResource TextFillColorSecondary}" FontSize="11"/>
-                                                            </StackPanel>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                            </ScrollViewer>
-                                        </StackPanel>
+                                                <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="92">
+                                                    <ItemsControl ItemsSource="{Binding PreviewCompositionTable}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <StackPanel Orientation="Horizontal" Margin="0,1">
+                                                                    <TextBlock Text="{Binding Symbol}" Width="35" FontWeight="Bold" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" FontSize="12"/>
+                                                                    <TextBlock Text="{Binding FractionText}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="12"/>
+                                                                </StackPanel>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </ScrollViewer>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="Density override (g/cm³)" FontWeight="SemiBold" FontSize="12" Margin="0,4,0,8"/>
+                                                <TextBox Text="{Binding MaterialDensityInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                         AutomationProperties.Name="Density override in grams per cubic centimeter" PlaceholderText="Use library density"/>
+                                            </StackPanel>
+                                        </Grid>
                                     </Grid>
-
-                                    <TextBlock Text="Density Override (g/cm³)" FontWeight="SemiBold" Margin="0,8,0,4"/>
-                                    <TextBox Text="{Binding MaterialDensityInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTipService.ToolTip="Leave as default or enter a custom density."/>
                                 </StackPanel>
 
                                 <!-- Mode 2: Create Custom Material -->
@@ -1107,12 +1149,12 @@
                                                 <!-- Quick Element Search / Filter Box by Symbol, Name, or Z -->
                                                 <Grid Margin="0,0,0,8">
                                                     <FontIcon Glyph="&#xE721;" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="10,0,0,0" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Canvas.ZIndex="1" IsHitTestVisible="False" FontSize="12"/>
-                                                    <TextBox Text="{Binding ElementSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                    <TextBox x:Name="ElementSearchBox" AutomationProperties.Name="Find element" Text="{Binding ElementSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                              PlaceholderText="Filter by symbol, name, or atomic number Z (e.g. Fe, Iron, 26)..."
                                                              Padding="30,6,8,6"/>
                                                 </Grid>
 
-                                                <ComboBox ItemsSource="{Binding FilteredElements}" SelectedItem="{Binding SelectedElementInput, Mode=TwoWay}" HorizontalAlignment="Stretch">
+                                                <ComboBox AutomationProperties.Name="Element" PlaceholderText="No matching element" ItemsSource="{Binding FilteredElements}" SelectedItem="{Binding SelectedElementInput, Mode=TwoWay}" HorizontalAlignment="Stretch">
                                                     <ComboBox.ItemTemplate>
                                                         <DataTemplate>
                                                             <Grid>
@@ -1194,13 +1236,14 @@
                                         <TabViewItem Header="Compound" IsClosable="False">
                                             <StackPanel Margin="0,16,0,0">
                                                 <TextBlock Text="Chemical Formula" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                                                <TextBox Text="{Binding CompoundFormulaInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTipService.ToolTip="e.g. H2O, UO2, NaCl"/>
+                                                <TextBox x:Name="FormulaBox" AutomationProperties.Name="Chemical formula" PlaceholderText="H2O, NaCl, or Fe2O3" Text="{Binding CompoundFormulaInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTipService.ToolTip="e.g. H2O, UO2, NaCl"/>
                                             </StackPanel>
                                         </TabViewItem>
                                         <TabViewItem Header="Mixture" IsClosable="False">
                                             <StackPanel Margin="0,16,0,0">
                                                 <TextBlock Text="Mixture Components" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                                                <TextBox Text="{Binding MixtureInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" Height="100" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+                                                <TextBlock Text="Enter one formula and amount per line, for example H2O 0.9." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Margin="0,0,0,6"/>
+                                                <TextBox x:Name="MixtureBox" AutomationProperties.Name="Mixture components" Text="{Binding MixtureInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" Height="100" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
 
                                                 <TextBlock Text="Fraction Type" FontWeight="SemiBold" Margin="0,12,0,6"/>
                                                 <StackPanel Orientation="Horizontal" Spacing="16">
@@ -1213,27 +1256,19 @@
                                         </TabViewItem>
                                     </TabView>
 
-                                    <Border BorderThickness="1" BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}" CornerRadius="6" Padding="16" Margin="0,0,0,8">
-                                        <StackPanel>
-                                            <TextBlock Text="Material Profile" FontWeight="Bold" Margin="0,0,0,12"/>
-
-                                            <TextBlock Text="Name" Margin="0,0,0,4" 
-                                                Visibility="{Binding IsMixtureMode, Converter={StaticResource BoolToVisConverter}}"/>
-
-                                            <TextBox Text="{Binding MaterialNameInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" 
-                                                Visibility="{Binding IsMixtureMode, Converter={StaticResource BoolToVisConverter}}"/>
-
-                                            <TextBlock Text="Density (g/cm³)" Margin="0,0,0,4"/>
-                                            <TextBox Text="{Binding MaterialDensityInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTipService.ToolTip="Leave blank to auto-calculate if possible"/>
-                                        </StackPanel>
-                                    </Border>
+                                    <StackPanel Spacing="6" Margin="0,0,0,8">
+                                        <TextBox Header="Mixture name" Text="{Binding MixtureName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                 PlaceholderText="{Binding MaterialNameInput}" Visibility="{Binding IsMixtureMode, Converter={StaticResource BoolToVisConverter}}"/>
+                                        <TextBox Header="Density (g/cm³, optional)" Text="{Binding MaterialDensityInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                 PlaceholderText="Required for linear attenuation and depths"/>
+                                    </StackPanel>
                                 </StackPanel>
                             </Grid>
                         </ScrollViewer>
 
                         <!-- Drawer Footer Action Buttons -->
                         <Grid Grid.Row="3" Margin="0,16,0,0" Padding="0,16,12,0" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}">
-                            <Button Command="{Binding CreateMaterialCommand}" Click="CreateMaterial_Click" 
+                            <Button Command="{Binding CreateMaterialCommand}" IsEnabled="{Binding CanLoadMaterial}"
                                     Style="{ThemeResource AccentButtonStyle}"
                                     FontWeight="Bold" Padding="12,12" HorizontalAlignment="Stretch"
                                     Visibility="{Binding IsLoadMode, Converter={StaticResource BoolToVisConverter}}">
@@ -1243,7 +1278,7 @@
                                 </StackPanel>
                             </Button>
 
-                            <Button Command="{Binding CreateMaterialCommand}" Click="CreateMaterial_Click" 
+                            <Button Command="{Binding CreateMaterialCommand}" IsEnabled="{Binding CanCreateMaterial}"
                                     Style="{ThemeResource AccentButtonStyle}"
                                     FontWeight="Bold" Padding="12,12" HorizontalAlignment="Stretch"
                                     Visibility="{Binding IsLoadMode, Converter={StaticResource InverseBoolConverter}}">

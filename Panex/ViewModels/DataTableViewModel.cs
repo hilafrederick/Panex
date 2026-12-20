@@ -6,7 +6,6 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
-using Windows.ApplicationModel.DataTransfer;
 
 namespace Panex.ViewModels;
 
@@ -77,15 +76,10 @@ public partial class DataTableViewModel : ObservableObject
         }
 
         var dataList = new ObservableCollection<PhysicsTableRow>();
-        string lastEnergyString = null;
 
         foreach (var e in energyGrid)
         {
-            string currentEnergyString = e.ToString("G5");
-
-            // Skip rows that format to the same G5 energy string
-            if (currentEnergyString == lastEnergyString) continue;
-            lastEnergyString = currentEnergyString;
+            string currentEnergyString = e.ToString("G");
 
             dataList.Add(new PhysicsTableRow
             {
@@ -121,15 +115,10 @@ public partial class DataTableViewModel : ObservableObject
         }
 
         var dataList = new ObservableCollection<PhysicsTableRow>();
-        string lastEnergyString = null;
 
         foreach (var e in energyGrid)
         {
-            string currentEnergyString = e.ToString("G5");
-
-            // Skip rows that format to the same G5 energy string
-            if (currentEnergyString == lastEnergyString) continue;
-            lastEnergyString = currentEnergyString;
+            string currentEnergyString = e.ToString("G");
 
             var rowVals = new List<string> { currentEnergyString };
             foreach (var mat in materials)
@@ -192,6 +181,7 @@ public partial class DataTableViewModel : ObservableObject
             }
             else
             {
+                if (mat.Composition.Count == 0) return "N/A";
                 double st = mat.GetCrossSection(e);
                 double directZeff = mat.GetEffectiveAtomicNumber(e);
                 int minZ = mat.Composition.Keys.Min(el => el.Z);
@@ -208,7 +198,7 @@ public partial class DataTableViewModel : ObservableObject
         {
             double zeq = _buildupCalc.GetEquivalentAtomicNumber(mat, e);
             var gp = _buildupCalc.GetGpParameters(mat, e, type);
-            if (gp != null && zeq > 0 && gp.A != 0)
+            if (gp != null && zeq > 0)
             {
                 double bf = _buildupCalc.CalculateBuildupFactor(mat, e, targetMfp, type);
                 return bf >= 1.0 ? bf.ToString("G6") : "-";
@@ -216,9 +206,6 @@ public partial class DataTableViewModel : ObservableObject
             return "-";
         }, v => BuildupData = v, c => BuildupHeaders = c, $"BF at {targetMfp} MFP");
     }
-
-    private CrossSectionCurve? GetCurveAsObject((double[] Energies, double[] CrossSections) tuple) =>
-        (tuple.Energies == null || tuple.Energies.Length == 0) ? null : new CrossSectionCurve(0, 0, 0, tuple.Energies, tuple.CrossSections);
 
     public void UpdateCrossSectionDataTable(Material material, List<double> energies, bool sTot, bool sCoh, bool sInc, bool sPe, bool sPairN, bool sPairE, bool sPn, ObservableCollection<SelectableItem> isos, ObservableCollection<SelectableItem> subs) =>
         UpdateStandardPhysicsTable("b", 1.0, material, energies, sTot, sCoh, sInc, sPe, sPairN, sPairE, sPn, isos, subs, _crossSectionCache, v => CrossSectionData = v, c => CrossSectionHeaders = c);
@@ -246,24 +233,16 @@ public partial class DataTableViewModel : ObservableObject
         foreach (var i in activeIsotopes) headers.Add(new ColumnHeader { Title = i.Name });
         foreach (var s in activeSubshells) headers.Add(new ColumnHeader { Title = s.Name });
 
-        var totalC = sTot ? GetCurveAsObject(material.GetTotalCrossSectionCurve()) : null;
-        var cohC = sCoh ? GetCurveAsObject(material.GetCrossSectionCurve(71, 0)) : null;
-        var incohC = sInc ? GetCurveAsObject(material.GetCrossSectionCurve(72, 0)) : null;
-        var peC = sPe ? GetCurveAsObject(material.GetCrossSectionCurve(73, 0)) : null;
-        var pairC = sPairN ? GetCurveAsObject(material.GetCrossSectionCurve(74, 0)) : null;
-        var tripC = sPairE ? GetCurveAsObject(material.GetCrossSectionCurve(75, 0)) : null;
-        var pnC = sPn ? GetCurveAsObject(material.GetPhotonuclearCrossSectionCurve()) : null;
-
         BuildTableGeneric(material, energies, headers, (e) =>
         {
-            var vals = new List<string> { e.ToString("G5") };
-            if (sTot) vals.Add(((totalC?.Interpolate(e) ?? 0.0) * mult).ToString("G6"));
-            if (sCoh) vals.Add(((cohC?.Interpolate(e) ?? 0.0) * mult).ToString("G6"));
-            if (sInc) vals.Add(((incohC?.Interpolate(e) ?? 0.0) * mult).ToString("G6"));
-            if (sPe) vals.Add(((peC?.Interpolate(e) ?? 0.0) * mult).ToString("G6"));
-            if (sPairN) vals.Add(((pairC?.Interpolate(e) ?? 0.0) * mult).ToString("G6"));
-            if (sPairE) vals.Add(((tripC?.Interpolate(e) ?? 0.0) * mult).ToString("G6"));
-            if (sPn) vals.Add(((pnC?.Interpolate(e) ?? 0.0) * mult).ToString("G6"));
+            var vals = new List<string> { e.ToString("G") };
+            if (sTot) vals.Add((material.GetCrossSection(e) * mult).ToString("G6"));
+            if (sCoh) vals.Add((material.GetComponentCrossSection(e, 71) * mult).ToString("G6"));
+            if (sInc) vals.Add((material.GetComponentCrossSection(e, 72) * mult).ToString("G6"));
+            if (sPe) vals.Add((material.GetComponentCrossSection(e, 73) * mult).ToString("G6"));
+            if (sPairN) vals.Add((material.GetComponentCrossSection(e, 74) * mult).ToString("G6"));
+            if (sPairE) vals.Add((material.GetComponentCrossSection(e, 75) * mult).ToString("G6"));
+            if (sPn) vals.Add((material.GetComponentCrossSection(e, 0) * mult).ToString("G6"));
 
             foreach (var a in activeIsotopes)
             {
@@ -290,19 +269,15 @@ public partial class DataTableViewModel : ObservableObject
             new ColumnHeader { Title = "Zeff (Interpolated)" }
         };
 
-        var zeffCurve = material.GetEffectiveAtomicNumberCurve();
-        var zeffObject = new CrossSectionCurve(0, 0, 0, zeffCurve.Energies, zeffCurve.ZeffValues);
-        var totalC = material.GetTotalCrossSectionCurve();
-        var totalXsObject = new CrossSectionCurve(0, 0, 0, totalC.Energies, totalC.CrossSections);
         int minZ = material.Composition.Keys.Min(e => e.Z);
         int maxZ = material.Composition.Keys.Max(e => e.Z);
 
         BuildTableGeneric(material, energies, headers, (e) =>
         {
-            var vals = new List<string> { e.ToString("G5") };
-            double directZeff = zeffObject.Interpolate(e);
+            var vals = new List<string> { e.ToString("G") };
+            double directZeff = material.GetEffectiveAtomicNumber(e);
             vals.Add(directZeff.ToString("G6"));
-            double st = totalXsObject.Interpolate(e);
+            double st = material.GetCrossSection(e);
             double interpZeff = _ptService.CalculateInterpolatedZeff(e, st, minZ, maxZ, directZeff);
             vals.Add(interpZeff > 0 ? interpZeff.ToString("G6") : "N/A");
             return vals;
@@ -327,7 +302,7 @@ public partial class DataTableViewModel : ObservableObject
 
         BuildTableGeneric(material, energies, headers, (e) =>
         {
-            var vals = new List<string> { e.ToString("G5") };
+            var vals = new List<string> { e.ToString("G") };
             double sumXs = 0;
             if (incCoh) sumXs += material.GetComponentCrossSection(e, 71);
             if (incInc) sumXs += material.GetComponentCrossSection(e, 72);
@@ -354,7 +329,7 @@ public partial class DataTableViewModel : ObservableObject
 
         BuildTableGeneric(material, BuildupCalculator.AnsiEnergiesMeV, headers, (e) =>
         {
-            var vals = new List<string> { e.ToString("G5") };
+            var vals = new List<string> { e.ToString("G") };
             double zeq = _buildupCalc.GetEquivalentAtomicNumber(material, e);
             vals.Add(zeq > 0 ? zeq.ToString("G6") : "N/A");
 
@@ -390,9 +365,7 @@ public partial class DataTableViewModel : ObservableObject
         var sb = new System.Text.StringBuilder();
         sb.AppendLine("Element\tSubshell\tEnergy (keV)\tEnergy (MeV)");
         foreach (var row in AbsorptionEdgesData) sb.AppendLine($"{row.Element}\t{row.Subshell}\t{row.EnergyKeVString}\t{row.EnergyMeVString}");
-        var dp = new DataPackage();
-        dp.SetText(sb.ToString());
-        Clipboard.SetContent(dp);
+        ClipboardHelper.TrySetText(sb.ToString());
     }
 
     private void CopyToClipboard(ObservableCollection<PhysicsTableRow>? data, ObservableCollection<ColumnHeader>? headers)
@@ -401,8 +374,6 @@ public partial class DataTableViewModel : ObservableObject
         var sb = new System.Text.StringBuilder();
         sb.AppendLine(string.Join("\t", headers.Select(c => c.Title)));
         foreach (var row in data) sb.AppendLine(string.Join("\t", row.Values));
-        var dp = new DataPackage();
-        dp.SetText(sb.ToString());
-        Clipboard.SetContent(dp);
+        ClipboardHelper.TrySetText(sb.ToString());
     }
 }

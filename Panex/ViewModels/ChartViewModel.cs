@@ -14,6 +14,22 @@ public class HoverCurveCache
     public double[] Xs { get; set; } = Array.Empty<double>();
     public double[] Ys { get; set; } = Array.Empty<double>();
     public Windows.UI.Color UiColor { get; set; }
+
+    public bool TryGetY(double x, out double y)
+    {
+        y = 0;
+        if (Xs.Length == 0 || x < Xs[0] || x > Xs[^1]) return false;
+        int index = Array.BinarySearch(Xs, x);
+        if (index >= 0) y = Ys[index];
+        else
+        {
+            int right = ~index;
+            int left = right - 1;
+            double t = (x - Xs[left]) / (Xs[right] - Xs[left]);
+            y = Ys[left] + t * (Ys[right] - Ys[left]);
+        }
+        return true;
+    }
 }
 
 public partial class ChartViewModel : ObservableObject
@@ -68,10 +84,14 @@ public partial class ChartViewModel : ObservableObject
     {
         if (plot == null || xs == null || ys == null || xs.Length == 0 || xs.Length != ys.Length) return;
 
+        bool IsPlottable(int index) =>
+            double.IsFinite(xs[index]) && double.IsFinite(ys[index]) &&
+            (!settings.IsXLog || xs[index] > 0) && (!settings.IsYLog || ys[index] > 0);
+
         int validCount = 0;
         for (int i = 0; i < xs.Length; i++)
         {
-            if ((!settings.IsXLog || xs[i] > 0) && (!settings.IsYLog || ys[i] > 0)) validCount++;
+            if (IsPlottable(i)) validCount++;
         }
         if (validCount == 0) return;
 
@@ -81,7 +101,7 @@ public partial class ChartViewModel : ObservableObject
 
         for (int i = 0; i < xs.Length; i++)
         {
-            if ((!settings.IsXLog || xs[i] > 0) && (!settings.IsYLog || ys[i] > 0))
+            if (IsPlottable(i))
             {
                 plotXs[idx] = settings.IsXLog ? Math.Log10(xs[i]) : xs[i];
                 plotYs[idx] = settings.IsYLog ? Math.Log10(ys[i]) : ys[i];
@@ -140,50 +160,42 @@ public partial class ChartViewModel : ObservableObject
 
         plot.Axes.AutoScale();
 
-        if (settings.UseCustomXLimits || settings.UseCustomYLimits)
+        double left = settings.HasCustomXRange ? settings.XMin : minXRaw ?? 0.001;
+        double right = settings.HasCustomXRange ? settings.XMax : maxXRaw ?? 100_000;
+        plot.Axes.SetLimitsX(settings.IsXLog ? Math.Log10(left) : left, settings.IsXLog ? Math.Log10(right) : right);
+
+        if (settings.HasCustomYRange)
         {
-            var limits = plot.Axes.GetLimits();
-            double finalXMin = settings.UseCustomXLimits ? (settings.IsXLog && settings.XMin > 0 ? Math.Log10(settings.XMin) : settings.XMin) : limits.Left;
-            double finalXMax = settings.UseCustomXLimits ? (settings.IsXLog && settings.XMax > 0 ? Math.Log10(settings.XMax) : settings.XMax) : limits.Right;
-
-            if (!settings.UseCustomXLimits)
-            {
-                double rawXMin = minXRaw ?? 0.001;
-                double rawXMax = maxXRaw ?? 100_000.0;
-                finalXMin = settings.IsXLog ? Math.Log10(rawXMin) : rawXMin;
-                finalXMax = settings.IsXLog ? Math.Log10(rawXMax) : rawXMax;
-            }
-
-            double finalYMin = settings.UseCustomYLimits ? (settings.IsYLog && settings.YMin > 0 ? Math.Log10(settings.YMin) : settings.YMin) : limits.Bottom;
-            double finalYMax = settings.UseCustomYLimits ? (settings.IsYLog && settings.YMax > 0 ? Math.Log10(settings.YMax) : settings.YMax) : limits.Top;
-
-            if (!settings.UseCustomYLimits && minYRaw.HasValue)
-            {
-                finalYMin = settings.IsYLog ? Math.Log10(minYRaw.Value) : minYRaw.Value;
-                finalYMax = limits.Top > finalYMin ? limits.Top * 1.05 : finalYMin + (settings.IsYLog ? 1 : 10);
-            }
-
-            plot.Axes.SetLimits(finalXMin, finalXMax, finalYMin, finalYMax);
+            plot.Axes.SetLimitsY(settings.IsYLog ? Math.Log10(settings.YMin) : settings.YMin,
+                                 settings.IsYLog ? Math.Log10(settings.YMax) : settings.YMax);
         }
-        else
+        else if (minYRaw.HasValue && !settings.IsYLog)
         {
-            double rawXMin = minXRaw ?? 0.001;
-            double rawXMax = maxXRaw ?? 100_000.0;
-            plot.Axes.SetLimitsX(settings.IsXLog ? Math.Log10(rawXMin) : rawXMin, settings.IsXLog ? Math.Log10(rawXMax) : rawXMax);
-
-            if (minYRaw.HasValue)
-            {
-                var limits = plot.Axes.GetLimits();
-                double scaledMinY = settings.IsYLog ? Math.Log10(minYRaw.Value) : minYRaw.Value;
-                double topPadding = limits.Top > scaledMinY ? limits.Top * 1.05 : scaledMinY + (settings.IsYLog ? 1 : 10);
-                plot.Axes.SetLimitsY(scaledMinY, topPadding);
-            }
+            // A zero baseline belongs to linear plots only. Let ScottPlot fit positive log values.
+            double top = plot.Axes.GetLimits().Top;
+            plot.Axes.SetLimitsY(minYRaw.Value, top > minYRaw.Value ? top * 1.05 : minYRaw.Value + 1);
         }
 
         plot.ShowLegend(legendAlignment);
-        plot.Legend.BackgroundFill.Color = IsDarkMode ? ScottPlot.Color.FromHex("#2B2B2B") : ScottPlot.Colors.White;
+        plot.Legend.BackgroundColor = IsDarkMode ? ScottPlot.Color.FromHex("#2B2B2B") : ScottPlot.Colors.White;
         plot.Legend.FontColor = IsDarkMode ? ScottPlot.Colors.LightGray : ScottPlot.Colors.Black;
         plot.Legend.OutlineStyle.Color = IsDarkMode ? ScottPlot.Colors.Transparent : ScottPlot.Color.FromHex("#E5E5E5");
+    }
+
+    internal static void Export(ScottPlot.Plot plot, string path)
+    {
+        // The live figure is transparent over the application theme. Files need their own backdrop.
+        var original = plot.FigureBackground.Color;
+        try
+        {
+            plot.FigureBackground.Color = plot.DataBackground.Color;
+            if (path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)) plot.SaveSvg(path, 800, 600);
+            else plot.SavePng(path, 800, 600);
+        }
+        finally
+        {
+            plot.FigureBackground.Color = original;
+        }
     }
 
     private string GetSuperscript10(int power)
@@ -216,10 +228,16 @@ public partial class ChartViewModel : ObservableObject
         if (!_globalCurveStyles.TryGetValue(name, out var style))
         {
             Action repaint = () => RequestRepaint?.Invoke(this, EventArgs.Empty);
-            style = new CurveStyle(name, defaultColor, defaultPattern, repaint) { LineWidth = 2 };
+            style = new CurveStyle(name, defaultColor, defaultPattern, repaint);
+            style.ApplyTheme(IsDarkMode);
             _globalCurveStyles[name] = style;
         }
         return style;
+    }
+
+    partial void OnIsDarkModeChanged(bool value)
+    {
+        foreach (var style in _globalCurveStyles.Values) style.ApplyTheme(value);
     }
 
     private void SyncCurveStyles(PlotSettings settings, List<CurveStyle> activeStyles)
@@ -388,7 +406,7 @@ public partial class ChartViewModel : ObservableObject
             List<double> mfpList = new();
             List<double> nvlList = new();
 
-            double logN = Math.Log(nValue);
+            double logN = nValue > 1 ? Math.Log(nValue) : 0;
 
             foreach (var e in energies)
             {
@@ -405,7 +423,7 @@ public partial class ChartViewModel : ObservableObject
                 {
                     validEnergies.Add(e);
                     mfpList.Add(1.0 / lac);
-                    nvlList.Add(logN / lac);
+                    if (nValue > 1) nvlList.Add(logN / lac);
                 }
             }
 
@@ -466,6 +484,8 @@ public partial class ChartViewModel : ObservableObject
 
         List<double> interpXs = new();
         List<double> interpYs = new();
+
+        if (material.Composition.Count == 0) return;
 
         int minZ = material.Composition.Keys.Min(e => e.Z);
         int maxZ = material.Composition.Keys.Max(e => e.Z);
@@ -553,7 +573,7 @@ public partial class ChartViewModel : ObservableObject
                 double zeq = _buildupCalc.GetEquivalentAtomicNumber(material, e);
                 var gp = _buildupCalc.GetGpParameters(material, e, type);
 
-                if (gp != null && zeq > 0 && gp.A != 0)
+                if (gp != null && zeq > 0)
                 {
                     double bf = _buildupCalc.CalculateBuildupFactor(material, e, mfp, type);
                     if (bf >= 1.0) { xs.Add(e); ys.Add(bf); }
@@ -719,6 +739,8 @@ public partial class ChartViewModel : ObservableObject
                 List<double> interpXs = new();
                 List<double> interpYs = new();
 
+                if (mat.Composition.Count == 0) continue;
+
                 int minZ = mat.Composition.Keys.Min(e => e.Z);
                 int maxZ = mat.Composition.Keys.Max(e => e.Z);
 
@@ -808,7 +830,7 @@ public partial class ChartViewModel : ObservableObject
                 double zeq = _buildupCalc.GetEquivalentAtomicNumber(mat, e);
                 var gp = _buildupCalc.GetGpParameters(mat, e, type);
 
-                if (gp != null && zeq > 0 && gp.A != 0)
+                if (gp != null && zeq > 0)
                 {
                     double bf = _buildupCalc.CalculateBuildupFactor(mat, e, targetMfp, type);
                     if (bf >= 1.0) { xs.Add(e); ys.Add(bf); }

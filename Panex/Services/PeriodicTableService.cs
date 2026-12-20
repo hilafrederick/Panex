@@ -2,6 +2,7 @@
 using Panex.ViewModels;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -69,13 +70,16 @@ public partial class PeriodicTableService
             {
                 var parts = line.Split(',');
                 if (parts.Length < 4) continue;
+                if (!int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int z) ||
+                    !double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out double mass))
+                    continue;
 
                 var e = new Element
                 {
-                    Z = int.Parse(parts[0]),
+                    Z = z,
                     Name = parts[1],
                     Symbol = parts[2],
-                    AtomicMass = double.Parse(parts[3])
+                    AtomicMass = mass
                 };
                 _elementsByZ[e.Z] = e;
                 _elementsBySymbol[e.Symbol] = e;
@@ -88,8 +92,11 @@ public partial class PeriodicTableService
             {
                 var parts = line.Split(',');
                 if (parts.Length < 3) continue;
+                if (!int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int za) ||
+                    !double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double abundance) ||
+                    !double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double isoMass))
+                    continue;
 
-                int za = int.Parse(parts[0]);
                 int z = za / 1000;
                 int a = za % 1000;
 
@@ -99,8 +106,8 @@ public partial class PeriodicTableService
                     {
                         Z = z,
                         A = a,
-                        Abundance = double.Parse(parts[1]),
-                        Mass = double.Parse(parts[2])
+                        Abundance = abundance,
+                        Mass = isoMass
                     });
                 }
             }
@@ -135,47 +142,56 @@ public partial class PeriodicTableService
     /// <summary>
     /// Swaps the underlying photoatomic data (EPDL vs XCOM) and regenerates absorption edges.
     /// </summary>
-    public void SwitchPhotoatomicLibrary(string libraryType)
-    {
-        CurrentLibrary = libraryType;
-        string appBase = AppDomain.CurrentDomain.BaseDirectory;
+    public void SwitchPhotoatomicLibrary(string libraryType) =>
+        SwitchPhotoatomicLibrary(libraryType, Path.Combine(AppContext.BaseDirectory, "Data"));
 
-        foreach (var el in _elementsByZ.Values)
-        {
-            el.PhotoatomicData = new List<CrossSectionCurve>();
-            el.AbsorptionEdges.Clear();
-            el.ClearPhotoatomicCache();
-        }
+    internal void SwitchPhotoatomicLibrary(string libraryType, string dataDirectory)
+    {
+        // Parse into temporary elements. A missing or malformed file must not leave a mix of libraries.
+        var incoming = _elementsByZ.Values.ToDictionary(e => e.Z, e => new Element { Z = e.Z, Symbol = e.Symbol });
+        if (incoming.Count == 0) throw new InvalidDataException("Element data is missing.");
 
         if (libraryType == "XCOM")
         {
-            string paPath = Path.Combine(appBase, "Data", "PA_NIST_XCOM");
-            if (Directory.Exists(paPath)) _xcomService.LoadCrossSections(_elementsByZ.Values, paPath);
+            _xcomService.LoadCrossSections(incoming.Values, Path.Combine(dataDirectory, "PA_NIST_XCOM"));
         }
         else
         {
-            string paPath = Path.Combine(appBase, "Data", "PA_EPDL_2025");
-            if (Directory.Exists(paPath)) _epdlService.LoadCrossSections(_elementsByZ.Values, paPath);
+            string paPath = Path.Combine(dataDirectory, "PA_EPDL_2025");
+            _epdlService.LoadCrossSections(incoming.Values, paPath);
 
             // EPDL stores absorption edges in a separate CSV
-            string edgesPath = Path.Combine(appBase, "Data", "PA_EPDL_2025", "epdl_2025_absorption_edges.csv");
+            string edgesPath = Path.Combine(paPath, "epdl_2025_absorption_edges.csv");
             if (File.Exists(edgesPath))
             {
                 foreach (var line in File.ReadAllLines(edgesPath).Skip(1))
                 {
                     var parts = line.Split(',');
-                    if (parts.Length >= 3 && int.TryParse(parts[0], out int z) && _elementsByZ.TryGetValue(z, out var element))
+                    if (parts.Length >= 3 &&
+                        int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int z) &&
+                        double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double edgeEnergy) &&
+                        incoming.TryGetValue(z, out var element))
                     {
                         element.AbsorptionEdges.Add(new AbsorptionEdgeRow
                         {
                             Element = element.Symbol,
                             Subshell = parts[1],
-                            EnergyMeV = double.Parse(parts[2], System.Globalization.CultureInfo.InvariantCulture)
+                            EnergyMeV = edgeEnergy
                         });
                     }
                 }
             }
         }
+
+        var missing = incoming.Values.FirstOrDefault(e => e.PhotoatomicData.Count == 0);
+        if (missing != null) throw new InvalidDataException($"{libraryType} data is missing for {missing.Symbol}.");
+        foreach (var element in _elementsByZ.Values)
+        {
+            element.PhotoatomicData = incoming[element.Z].PhotoatomicData;
+            element.AbsorptionEdges = incoming[element.Z].AbsorptionEdges;
+            element.ClearPhotoatomicCache();
+        }
+        CurrentLibrary = libraryType;
     }
 
     public IEnumerable<Material> LoadMaterialsFromJson(string jsonPath)
@@ -217,7 +233,7 @@ public partial class PeriodicTableService
                     bool isWeight = dto.FractionType.Equals("Weight", StringComparison.OrdinalIgnoreCase);
                     string mixtureInput = dto.Composition.Replace(";", "\n");
 
-                    var material = CreateFromMixture(dto.Name, mixtureInput, dto.Density, isWeight);
+                    var material = CreateFromMixture(dto.Name, mixtureInput, dto.Density, isWeight, ignoreZeroAmounts: true);
 
                     material.Category = !string.IsNullOrWhiteSpace(dto.Category) ? dto.Category : "Uncategorized";
                     material.Reference = refName;
@@ -260,6 +276,8 @@ public partial class PeriodicTableService
             throw new ArgumentException($"Invalid formula syntax: '{formula}'");
 
         double totalAtoms = composition.Values.Sum();
+        if (!double.IsFinite(totalAtoms) || totalAtoms <= 0)
+            throw new ArgumentException($"Formula must contain positive stoichiometry: '{formula}'");
         composition = composition.ToDictionary(k => k.Key, v => v.Value / totalAtoms);
 
         return new Material
@@ -270,7 +288,7 @@ public partial class PeriodicTableService
         };
     }
 
-    public Material CreateFromMixture(string name, string mixtureInput, double? density, bool isWeight)
+    public Material CreateFromMixture(string name, string mixtureInput, double? density, bool isWeight, bool ignoreZeroAmounts = false)
     {
         var lines = mixtureInput.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
         var elementMoles = new Dictionary<Element, double>();
@@ -287,7 +305,14 @@ public partial class PeriodicTableService
                 throw new FormatException($"Invalid syntax in line: '{trimmed}'. Expected 'Formula Value'");
 
             string formula = match.Groups[1].Value;
-            double value = double.Parse(match.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
+            double value = double.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
+            if (value < 0 || double.IsNaN(value) || double.IsInfinity(value))
+                throw new ArgumentException($"Component amount must be positive in line: '{trimmed}'");
+            if (value == 0)
+            {
+                if (ignoreZeroAmounts) continue;
+                throw new ArgumentException($"Component amount must be positive in line: '{trimmed}'");
+            }
 
             var formulaComposition = ParseFormula(formula);
             if (formulaComposition.Count == 0)
@@ -297,7 +322,7 @@ public partial class PeriodicTableService
             if (isWeight)
             {
                 double molarMass = formulaComposition.Sum(x => x.Key.AtomicMass * x.Value);
-                if (molarMass <= 0) throw new ArgumentException($"Invalid molar mass for {formula}");
+                if (!double.IsFinite(molarMass) || molarMass <= 0) throw new ArgumentException($"Invalid molar mass for {formula}");
                 molesOfComponent = value / molarMass;
             }
             else
@@ -313,13 +338,12 @@ public partial class PeriodicTableService
         }
 
         double totalMoles = elementMoles.Values.Sum();
-        var finalComposition = new Dictionary<Element, double>();
+        if (!double.IsFinite(totalMoles) || totalMoles <= 0 || elementMoles.Count == 0)
+            throw new ArgumentException("Mixture must contain at least one component with a positive fraction.");
 
-        if (totalMoles > 0)
-        {
-            foreach (var kvp in elementMoles)
-                finalComposition[kvp.Key] = kvp.Value / totalMoles;
-        }
+        var finalComposition = new Dictionary<Element, double>();
+        foreach (var kvp in elementMoles)
+            finalComposition[kvp.Key] = kvp.Value / totalMoles;
 
         return new Material
         {
@@ -327,75 +351,6 @@ public partial class PeriodicTableService
             Density = density,
             Composition = finalComposition
         };
-    }
-
-    public IEnumerable<Material> LoadMaterialLibrary(string jsonPath)
-    {
-        var library = new List<Material>();
-        if (!File.Exists(jsonPath)) return library;
-
-        string sourceReference = System.IO.Path.GetFileNameWithoutExtension(jsonPath);
-
-        try
-        {
-            string json = File.ReadAllText(jsonPath);
-            var dtos = System.Text.Json.JsonSerializer.Deserialize<List<MaterialDto>>(json);
-            if (dtos == null) return library;
-
-            foreach (var dto in dtos)
-            {
-                try
-                {
-                    bool isWeight = dto.FractionType.Equals("Weight", StringComparison.OrdinalIgnoreCase);
-                    string mixtureInput = dto.Composition.Replace(";", "\n");
-
-                    var material = CreateFromMixture(dto.Name, mixtureInput, dto.Density, isWeight);
-
-                    material.Category = !string.IsNullOrWhiteSpace(dto.Category) ? dto.Category : "Uncategorized";
-                    material.Reference = sourceReference;
-
-                    library.Add(material);
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"Failed to load '{dto.Name}': {ex.Message}");
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Failed to read JSON file '{jsonPath}': {ex.Message}");
-        }
-
-        return library;
-    }
-
-    public void SaveUserMaterial(Material material, string jsonPath)
-    {
-        var currentLibrary = LoadMaterialLibrary(jsonPath).ToList();
-        currentLibrary.Add(material);
-        OverwriteUserMaterials(currentLibrary, jsonPath);
-    }
-
-    public void OverwriteUserMaterials(IEnumerable<Material> materials, string jsonPath)
-    {
-        string? directory = Path.GetDirectoryName(jsonPath);
-        if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
-        var dtos = materials.Select(m => new MaterialDto
-        {
-            Name = m.Name,
-            Density = m.Density,
-            FractionType = "Atom",
-            Composition = string.Join("; ", m.Composition.Select(x => $"{x.Key.Symbol} {x.Value}"))
-        }).ToList();
-
-        var options = new JsonSerializerOptions { WriteIndented = true };
-        string json = JsonSerializer.Serialize(dtos, options);
-        File.WriteAllText(jsonPath, json);
     }
 
     public void SaveMaterialsToJson(IEnumerable<Material> materials, string jsonPath)
@@ -423,13 +378,27 @@ public partial class PeriodicTableService
 
         var options = new JsonSerializerOptions { WriteIndented = true };
         string json = JsonSerializer.Serialize(libraryDto, options);
-        File.WriteAllText(jsonPath, json);
+        // Keep the last good library intact if writing fails partway through.
+        string tempPath = $"{jsonPath}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            File.WriteAllText(tempPath, json);
+            File.Move(tempPath, jsonPath, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(tempPath);
+        }
     }
 
     private Dictionary<Element, double> ParseFormula(string formula)
     {
         var result = new Dictionary<Element, double>();
-        string cleanFormula = formula.Replace("\t", "");
+        string cleanFormula = formula.Replace(" ", "").Replace("\t", "");
+        if (string.IsNullOrEmpty(cleanFormula))
+        {
+            throw new FormatException($"Formula contains invalid characters or format: '{formula}'");
+        }
 
         var matches = ElementCountRegex().Matches(cleanFormula);
 
@@ -445,7 +414,11 @@ public partial class PeriodicTableService
             string symbol = m.Groups[1].Value;
             string countStr = m.Groups[2].Value;
 
-            double count = string.IsNullOrEmpty(countStr) ? 1.0 : double.Parse(countStr, System.Globalization.CultureInfo.InvariantCulture);
+            double count = string.IsNullOrEmpty(countStr) ? 1.0 : double.Parse(countStr, CultureInfo.InvariantCulture);
+            if (count <= 0 || double.IsNaN(count) || double.IsInfinity(count))
+            {
+                throw new ArgumentException($"Element count must be positive in formula '{formula}'.");
+            }
 
             if (_elementsBySymbol.TryGetValue(symbol, out var element))
             {

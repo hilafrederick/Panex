@@ -230,7 +230,7 @@
     },
     {
       "Name": "Promethium",
-      "Composition": "Z61 1",
+      "Composition": "Pm 1",
       "FractionType": "Weight",
       "Category": "Elements",
       "Density": 7.22,
@@ -430,7 +430,7 @@
     },
     {
       "Name": "Americium",
-      "Composition": "Z95 1",
+      "Composition": "Am 1",
       "FractionType": "Weight",
       "Category": "Elements",
       "Density": 13.67,
@@ -438,7 +438,7 @@
     },
     {
       "Name": "Curium",
-      "Composition": "Z96 1",
+      "Composition": "Cm 1",
       "FractionType": "Weight",
       "Category": "Elements",
       "Density": 13.51,
@@ -446,7 +446,7 @@
     },
     {
       "Name": "Berkelium",
-      "Composition": "Z97 1",
+      "Composition": "Bk 1",
       "FractionType": "Weight",
       "Category": "Elements",
       "Density": 14.0,
@@ -454,7 +454,7 @@
     },
     {
       "Name": "Californium",
-      "Composition": "Z98 1",
+      "Composition": "Cf 1",
       "FractionType": "Weight",
       "Category": "Elements",
       "Density": 10.0,

@@ -5,7 +5,6 @@ rem ============================================================================
 rem Panex Automated Release & Packaging Script
 rem =============================================================================
 rem Standardized build and packaging pipeline generating:
-rem   - dist\<App>-v<Version>-<Arch>-Portable.zip
 rem   - dist\<App>-v<Version>-<Arch>-Setup.exe (via Inno Setup)
 rem
 rem Agnostic execution: fully anchored to %~dp0
@@ -91,8 +90,7 @@ if "%VERSION%"=="" (
 if "%VERSION%"=="" set "VERSION=1.0.0"
 set "VERSION=%VERSION: =%"
 
-rem Deliverable filenames (includes architecture tag as per multi-architecture rule)
-set "ZIP_FILENAME=%APP_NAME%-v%VERSION%-%ARCH%-Portable.zip"
+rem Deliverable filename (includes architecture tag as per multi-architecture rule)
 set "SETUP_BASENAME=%APP_NAME%-v%VERSION%-%ARCH%-Setup"
 set "SETUP_FILENAME=%SETUP_BASENAME%.exe"
 
@@ -112,7 +110,7 @@ rem ----------------------------------------------------------------------------
 rem Step 1: Clean Slate
 rem -----------------------------------------------------------------------------
 echo.
-echo [1/5] Cleaning previous distribution and staging directories...
+echo [1/4] Cleaning previous distribution and staging directories...
 if exist "%STAGING_DIR%" (
     rmdir /s /q "%STAGING_DIR%" 2>nul
 )
@@ -128,7 +126,7 @@ rem ----------------------------------------------------------------------------
 rem Step 2: Publish Application
 rem -----------------------------------------------------------------------------
 echo.
-echo [2/5] Publishing %APP_NAME% Release build (%ARCH%)...
+echo [2/4] Publishing %APP_NAME% Release build (%ARCH%)...
 dotnet publish "%PROJECT_FILE%" ^
     -c Release ^
     -p:PublishProfile=%ARCH% ^
@@ -144,32 +142,16 @@ rem ----------------------------------------------------------------------------
 rem Step 3: English-Only Enforcement (Purge Satellite Folders)
 rem -----------------------------------------------------------------------------
 echo.
-echo [3/5] Purging unwanted satellite language resource folders...
+echo [3/4] Purging unwanted satellite language resource folders...
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
     "$staging = '%STAGING_DIR%';" ^
     "Get-ChildItem -Path $staging -Directory | Where-Object { $_.Name -notmatch '^(en-us|en-US)$' -and (Get-ChildItem -Path $_.FullName -Filter '*.mui' -Recurse | Select-Object -First 1) } | ForEach-Object { Write-Host '  Purged satellite folder:' $_.Name; Remove-Item -LiteralPath $_.FullName -Recurse -Force };"
 
 rem -----------------------------------------------------------------------------
-rem Step 4: Stage License Notices & Create Portable ZIP
+rem Step 4: Compile Installer with Inno Setup
 rem -----------------------------------------------------------------------------
 echo.
-if exist "%ROOT_DIR%\LICENSE" copy /y "%ROOT_DIR%\LICENSE" "%STAGING_DIR%\LICENSE" >nul
-if exist "%ROOT_DIR%\NOTICE" copy /y "%ROOT_DIR%\NOTICE" "%STAGING_DIR%\NOTICE" >nul
-echo [4/5] Creating portable ZIP package: %ZIP_FILENAME%
-if exist "%DIST_DIR%\%ZIP_FILENAME%" del /f /q "%DIST_DIR%\%ZIP_FILENAME%"
-powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-    "Compress-Archive -Path '%STAGING_DIR%\*' -DestinationPath '%DIST_DIR%\%ZIP_FILENAME%' -Force"
-if errorlevel 1 (
-    echo Error: Failed to create portable ZIP archive.
-    exit /b 1
-)
-echo Portable archive created successfully.
-
-rem -----------------------------------------------------------------------------
-rem Step 5: Compile Installer with Inno Setup
-rem -----------------------------------------------------------------------------
-echo.
-echo [5/5] Checking for Inno Setup compiler (ISCC.exe)...
+echo [4/4] Checking for Inno Setup compiler (ISCC.exe)...
 set "ISCC_EXE="
 where iscc.exe >nul 2>&1
 if not errorlevel 1 (
@@ -192,13 +174,13 @@ if exist "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" (
     goto :found_iscc
 )
 
-echo Warning: Inno Setup compiler (ISCC.exe) was not found in PATH or standard installation folders.
+echo Error: Inno Setup compiler (ISCC.exe) was not found in PATH or standard installation folders.
 echo Standard paths checked:
 echo   - %ProgramFiles(x86)%\Inno Setup 6\ISCC.exe
 echo   - %ProgramFiles%\Inno Setup 6\ISCC.exe
 echo   - %LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe
-echo Skipping setup installer generation.
-goto :cleanup
+if exist "%STAGING_DIR%" rmdir /s /q "%STAGING_DIR%" 2>nul
+exit /b 1
 
 :found_iscc
 echo Located Inno Setup compiler: "%ISCC_EXE%"
@@ -206,6 +188,7 @@ echo Compiling installer: %SETUP_FILENAME%...
 "%ISCC_EXE%" ^
     "/DAppName=%APP_NAME%" ^
     "/DAppVersion=%VERSION%" ^
+    "/DAppArch=%ARCH%" ^
     "/DAppExeName=%APP_EXE%" ^
     "/DSourcePath=%STAGING_DIR%" ^
     "/DOutputBaseName=%SETUP_BASENAME%" ^
@@ -213,6 +196,7 @@ echo Compiling installer: %SETUP_FILENAME%...
     "%ISS_FILE%"
 if errorlevel 1 (
     echo Error: Inno Setup compilation failed.
+    if exist "%STAGING_DIR%" rmdir /s /q "%STAGING_DIR%" 2>nul
     exit /b 1
 )
 echo Installer created successfully.

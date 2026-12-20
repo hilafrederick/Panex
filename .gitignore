@@ -185,6 +185,7 @@ publish/
 # Note: Comment the next line if you want to checkin your web deploy settings,
 # but database connection strings (with potential passwords) will be unencrypted
 *.pubxml
+!Panex/Properties/PublishProfiles/*.pubxml
 *.publishproj
 
 # Microsoft Azure Web App publish settings. Comment the next line if you want to
@@ -367,6 +368,7 @@ FodyWeavers.xsd
 dist/
 staging/
 
-# Local tooling, scratch notes, and ad-hoc test artifacts
+# Local tooling, verification scripts, scratch notes, and ad-hoc test artifacts
 Tools/
+scripts/
 test_surface.png

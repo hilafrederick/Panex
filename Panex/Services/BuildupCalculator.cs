@@ -12,12 +12,11 @@ public class BuildupCalculator
     // 23 standard elements defined by ANSI/ANS-6.4.3
     private readonly int[] _ansiStandardZ = { 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 18, 19, 20, 26, 29, 42, 50, 57, 64, 74, 82, 92 };
 
+    private readonly object _ansiLock = new();
     private Element[]? _ansiElements;
 
     // ANSI/ANS-6.4.3 standard energies (MeV)
     public static readonly double[] AnsiEnergiesMeV = { 0.015, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 15.0 };
-
-    public static readonly double[] StandardMfps = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 20, 25, 30, 35, 40 };
 
     public BuildupCalculator(PeriodicTableService ptService)
     {
@@ -28,14 +27,20 @@ public class BuildupCalculator
     {
         get
         {
-            if (_ansiElements == null || _ansiElements.Length == 0)
+            lock (_ansiLock)
             {
-                _ansiElements = _ansiStandardZ
-                    .Select(z => _ptService.GetAllElements().FirstOrDefault(e => e.Z == z))
-                    .Where(e => e != null)
-                    .ToArray()!;
+                if (_ansiElements == null || _ansiElements.Length == 0)
+                {
+                    Element[] loaded = _ansiStandardZ
+                        .Select(z => _ptService.GetAllElements().FirstOrDefault(e => e.Z == z))
+                        .OfType<Element>()
+                        .ToArray();
+                    if (loaded.Length > 0)
+                        _ansiElements = loaded;
+                    return loaded;
+                }
+                return _ansiElements;
             }
-            return _ansiElements;
         }
     }
 
@@ -55,7 +60,8 @@ public class BuildupCalculator
             if (_ansiStandardZ.Contains(pureElement.Z))
             {
                 var dict = type == BuildupFactorType.Exposure ? pureElement.EbfParameters : pureElement.EabfParameters;
-                if (dict.TryGetValue(energyMeV, out var directGp)) return directGp;
+                if (dict.TryGetValue(energyMeV, out var directGp))
+                    return directGp.IsValid ? directGp : null;
             }
         }
 
@@ -114,16 +120,23 @@ public class BuildupCalculator
         return possibleZeqs.OrderBy(z => Math.Abs(z - directZeff)).First();
     }
 
-    private GpParameters InterpolateGpParameters(double zeq, double energyMeV, BuildupFactorType type)
+    private GpParameters? InterpolateGpParameters(double zeq, double energyMeV, BuildupFactorType type)
     {
-        var el1 = AnsiElements.LastOrDefault(e => e.Z <= zeq) ?? AnsiElements.First();
-        var el2 = AnsiElements.FirstOrDefault(e => e.Z >= zeq) ?? AnsiElements.Last();
+        var ansiElements = AnsiElements;
+        if (ansiElements.Length == 0)
+            return null;
+
+        var el1 = ansiElements.LastOrDefault(e => e.Z <= zeq) ?? ansiElements.First();
+        var el2 = ansiElements.FirstOrDefault(e => e.Z >= zeq) ?? ansiElements.Last();
 
         var dict1 = type == BuildupFactorType.Exposure ? el1.EbfParameters : el1.EabfParameters;
         var dict2 = type == BuildupFactorType.Exposure ? el2.EbfParameters : el2.EabfParameters;
 
         if (!dict1.TryGetValue(energyMeV, out var gp1) || !dict2.TryGetValue(energyMeV, out var gp2))
-            return new GpParameters { EnergyMeV = energyMeV };
+            return null;
+
+        if (!gp1.IsValid || !gp2.IsValid)
+            return null;
 
         return new GpParameters
         {
@@ -138,7 +151,7 @@ public class BuildupCalculator
 
     private double ApplyGpFormula(GpParameters p, double x)
     {
-        if (x == 0) return 1.0;
+        if (x <= 0 || !p.IsValid) return 1.0;
 
         double tanhNeg2 = Math.Tanh(-2.0);
         double K = p.C * Math.Pow(x, p.A) + p.D * ((Math.Tanh((x / p.Xk) - 2.0) - tanhNeg2) / (1.0 - tanhNeg2));

@@ -20,9 +20,8 @@ public partial class Material : ObservableObject
     public string Reference { get; set; } = string.Empty;
     public string Citation { get; set; } = string.Empty;
     public double? Density { get; set; }
+    public string DensityLabel => Density > 0 ? $"ρ = {Density:G7} g/cm³" : "Density unspecified";
     public Dictionary<Element, double> Composition { get; set; } = new();
-
-    public string CompositionString => string.Join(", ", Composition.Select(x => $"{x.Key.Symbol}: {x.Value:P2}"));
 
     // Atom-fraction-weighted average atomic mass
     public double AverageAtomicMass => Composition.Sum(x => x.Key.AtomicMass * x.Value);
@@ -49,17 +48,25 @@ public partial class Material : ObservableObject
     }
 
     private readonly object _cacheLock = new();
+    private long _cacheEpoch;
 
     private double[]? _masterEnergyGridCache;
     private (double[] Energies, double[] CrossSections)? _totalCrossSectionCache;
     private (double[] Energies, double[] CrossSections)? _photonuclearCrossSectionCache;
     private (double[] Energies, double[] ZeffValues)? _zeffCache;
 
-    private ConcurrentDictionary<(int C, int S), (double[] Energies, double[] CrossSections)> _partialCrossSectionCache = new();
+    private readonly Dictionary<(int C, int S), (double[] Energies, double[] CrossSections)> _partialCrossSectionCache = new();
 
     public (double[] Energies, double[] CrossSections) GetCrossSectionCurve(int c, int s, CancellationToken token = default)
     {
-        if (_partialCrossSectionCache.TryGetValue((c, s), out var cached)) return cached;
+        token.ThrowIfCancellationRequested();
+
+        long epoch;
+        lock (_cacheLock)
+        {
+            epoch = _cacheEpoch;
+            if (_partialCrossSectionCache.TryGetValue((c, s), out var cached)) return cached;
+        }
 
         var allEnergies = new HashSet<double>();
 
@@ -95,14 +102,24 @@ public partial class Material : ObservableObject
         });
 
         var result = (sortedEnergies, resultValues);
-        _partialCrossSectionCache.TryAdd((c, s), result);
+        lock (_cacheLock)
+        {
+            if (epoch == _cacheEpoch)
+            {
+                _partialCrossSectionCache[(c, s)] = result;
+            }
+        }
         return result;
     }
 
-    public (double[] Energies, double[] CrossSections) GetPhotonuclearCrossSectionCurve()
+    public (double[] Energies, double[] CrossSections) GetPhotonuclearCrossSectionCurve(CancellationToken token = default)
     {
+        token.ThrowIfCancellationRequested();
+
+        long epoch;
         lock (_cacheLock)
         {
+            epoch = _cacheEpoch;
             if (_photonuclearCrossSectionCache != null) return _photonuclearCrossSectionCache.Value;
         }
 
@@ -120,6 +137,7 @@ public partial class Material : ObservableObject
 
         for (int i = 0; i < sortedEnergies.Length; i++)
         {
+            token.ThrowIfCancellationRequested();
             double energy = sortedEnergies[i];
             double weightedSum = 0;
 
@@ -130,17 +148,25 @@ public partial class Material : ObservableObject
             resultValues[i] = weightedSum;
         }
 
+        var result = (sortedEnergies, resultValues);
         lock (_cacheLock)
         {
-            _photonuclearCrossSectionCache = (sortedEnergies, resultValues);
-            return _photonuclearCrossSectionCache.Value;
+            if (epoch == _cacheEpoch)
+            {
+                _photonuclearCrossSectionCache = result;
+            }
+            return result;
         }
     }
 
     public (double[] Energies, double[] CrossSections) GetTotalCrossSectionCurve(CancellationToken token = default)
     {
+        token.ThrowIfCancellationRequested();
+
+        long epoch;
         lock (_cacheLock)
         {
+            epoch = _cacheEpoch;
             if (_totalCrossSectionCache != null) return _totalCrossSectionCache.Value;
         }
 
@@ -186,10 +212,14 @@ public partial class Material : ObservableObject
             resultValues[i] = matTotal;
         });
 
+        var result = (sortedEnergies, resultValues);
         lock (_cacheLock)
         {
-            _totalCrossSectionCache = (sortedEnergies, resultValues);
-            return _totalCrossSectionCache.Value;
+            if (epoch == _cacheEpoch)
+            {
+                _totalCrossSectionCache = result;
+            }
+            return result;
         }
     }
 
@@ -213,27 +243,9 @@ public partial class Material : ObservableObject
         return sum;
     }
 
-    public (double[] Energies, double[] MacValues) GetMassAttenuationCurve(int c, int s)
+    public (double[] Energies, double[] MacValues) GetTotalMassAttenuationCurve(CancellationToken token = default)
     {
-        var (energies, xs) = GetCrossSectionCurve(c, s);
-        double factor = MassAttenuationFactor;
-        var macs = new double[xs.Length];
-        for (int i = 0; i < xs.Length; i++) macs[i] = xs[i] * factor;
-        return (energies, macs);
-    }
-
-    public (double[] Energies, double[] MacValues) GetTotalMassAttenuationCurve()
-    {
-        var (energies, xs) = GetTotalCrossSectionCurve();
-        double factor = MassAttenuationFactor;
-        var macs = new double[xs.Length];
-        for (int i = 0; i < xs.Length; i++) macs[i] = xs[i] * factor;
-        return (energies, macs);
-    }
-
-    public (double[] Energies, double[] MacValues) GetPhotonuclearMassAttenuationCurve()
-    {
-        var (energies, xs) = GetPhotonuclearCrossSectionCurve();
+        var (energies, xs) = GetTotalCrossSectionCurve(token);
         double factor = MassAttenuationFactor;
         var macs = new double[xs.Length];
         for (int i = 0; i < xs.Length; i++) macs[i] = xs[i] * factor;
@@ -246,10 +258,14 @@ public partial class Material : ObservableObject
         return curve?.Interpolate(energy) ?? 0.0;
     }
 
-    public double[] GetMasterEnergyGrid()
+    public double[] GetMasterEnergyGrid(CancellationToken token = default)
     {
+        token.ThrowIfCancellationRequested();
+
+        long epoch;
         lock (_cacheLock)
         {
+            epoch = _cacheEpoch;
             if (_masterEnergyGridCache != null) return _masterEnergyGridCache;
         }
 
@@ -258,6 +274,8 @@ public partial class Material : ObservableObject
 
         foreach (var element in Composition.Keys)
         {
+            token.ThrowIfCancellationRequested();
+
             foreach (var curve in element.PhotoatomicData.Where(x => relevantCs.Contains(x.C) && x.S == 0))
                 foreach (var e in curve.Energies) allEnergies.Add(e);
 
@@ -272,59 +290,14 @@ public partial class Material : ObservableObject
             }
         }
 
+        var result = allEnergies.ToArray();
         lock (_cacheLock)
         {
-            _masterEnergyGridCache = allEnergies.ToArray();
-            return _masterEnergyGridCache;
-        }
-    }
-
-    public IEnumerable<(string Label, double[] Energies, double[] CrossSections)> GetPartialPhotoelectricCurves()
-    {
-        foreach (var kvp in Composition)
-        {
-            Element element = kvp.Key;
-            double fraction = kvp.Value;
-
-            var partials = element.PhotoatomicData.Where(x => x.C == 73 && x.S == 91);
-
-            foreach (var curve in partials)
+            if (epoch == _cacheEpoch)
             {
-                var scaledXs = new double[curve.CrossSections.Length];
-                for (int i = 0; i < curve.CrossSections.Length; i++)
-                {
-                    scaledXs[i] = curve.CrossSections[i] * fraction;
-                }
-
-                string label = $"{element.Symbol} - {curve.SubshellName}";
-                yield return (label, curve.Energies, scaledXs);
+                _masterEnergyGridCache = result;
             }
-        }
-    }
-
-    public IEnumerable<(string Label, double[] Energies, double[] CrossSections)> GetIsotopicPhotonuclearCurves()
-    {
-        foreach (var kvp in Composition)
-        {
-            Element element = kvp.Key;
-            double matFraction = kvp.Value;
-
-            foreach (var iso in element.Isotopes)
-            {
-                if (iso.PhotonuclearData != null && iso.PhotonuclearData.Energies.Length > 0)
-                {
-                    double totalFactor = matFraction * iso.Abundance;
-                    var raw = iso.PhotonuclearData;
-                    var scaledXS = new double[raw.CrossSections.Length];
-                    for (int i = 0; i < raw.CrossSections.Length; i++)
-                    {
-                        scaledXS[i] = raw.CrossSections[i] * totalFactor;
-                    }
-
-                    string label = $"{element.Symbol}-{iso.A} (PN)";
-                    yield return (label, raw.Energies, scaledXS);
-                }
-            }
+            return result;
         }
     }
 
@@ -353,12 +326,16 @@ public partial class Material : ObservableObject
 
     public (double[] Energies, double[] ZeffValues) GetEffectiveAtomicNumberCurve(CancellationToken token = default)
     {
+        token.ThrowIfCancellationRequested();
+
+        long epoch;
         lock (_cacheLock)
         {
+            epoch = _cacheEpoch;
             if (_zeffCache != null) return _zeffCache.Value;
         }
 
-        var energies = GetMasterEnergyGrid();
+        var energies = GetMasterEnergyGrid(token);
         var zeffValues = new double[energies.Length];
 
         Parallel.For(0, energies.Length, new ParallelOptions { CancellationToken = token }, i =>
@@ -387,10 +364,14 @@ public partial class Material : ObservableObject
             zeffValues[i] = sigmaElectronic > 0 ? sigmaAtomic / sigmaElectronic : 0.0;
         });
 
+        var result = (energies, zeffValues);
         lock (_cacheLock)
         {
-            _zeffCache = (energies, zeffValues);
-            return _zeffCache.Value;
+            if (epoch == _cacheEpoch)
+            {
+                _zeffCache = result;
+            }
+            return result;
         }
     }
 
@@ -408,7 +389,7 @@ public partial class Material : ObservableObject
 
     public (double[] Energies, double[] Values) GetCustomTotalCurve(bool incPe, bool incCoh, bool incInc, bool incPair, bool incTrip, bool incPn, CancellationToken token = default)
     {
-        var energies = GetMasterEnergyGrid();
+        var energies = GetMasterEnergyGrid(token);
         var values = new double[energies.Length];
 
         Parallel.For(0, energies.Length, new ParallelOptions { CancellationToken = token }, i =>
@@ -421,7 +402,7 @@ public partial class Material : ObservableObject
 
     public (double[] Energies, double[] ZeffValues) GetCustomZeffCurve(bool incPe, bool incCoh, bool incInc, bool incPair, bool incTrip, bool incPn, CancellationToken token = default)
     {
-        var energies = GetMasterEnergyGrid();
+        var energies = GetMasterEnergyGrid(token);
         var zeffValues = new double[energies.Length];
 
         Parallel.For(0, energies.Length, new ParallelOptions { CancellationToken = token }, i =>
@@ -457,6 +438,7 @@ public partial class Material : ObservableObject
     {
         lock (_cacheLock)
         {
+            _cacheEpoch++;
             _masterEnergyGridCache = null;
             _totalCrossSectionCache = null;
             _photonuclearCrossSectionCache = null;

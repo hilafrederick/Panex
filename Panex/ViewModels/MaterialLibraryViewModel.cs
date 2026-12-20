@@ -5,6 +5,8 @@ using Panex.Services;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -13,6 +15,7 @@ namespace Panex.ViewModels;
 public partial class MaterialLibraryViewModel : ObservableObject
 {
     private readonly PeriodicTableService _ptService;
+    private readonly string _userFilePath;
 
     public event Action<string, string>? ShowAlert;
     public event Func<string, string, string, Task<bool>>? RequestConfirmation;
@@ -25,19 +28,32 @@ public partial class MaterialLibraryViewModel : ObservableObject
 
     public ObservableCollection<Material> Materials { get; } = new();
     public ObservableCollection<Material> MaterialLibrary { get; } = new();
-    [ObservableProperty] private ObservableCollection<Material> filteredLibrary = new();
+    private readonly LibraryResults _results = new();
+    public ObservableCollection<Material> FilteredLibrary => _results;
+    private Material[]? _orderedLibrary;
 
     private string _currentSortColumn = "Name";
     private bool _isSortAscending = true;
-    private string _originalCustomMaterialName = "";
+    private string _pendingName = "";
+    public string PendingName
+    {
+        get => _pendingName;
+        set => SetProperty(ref _pendingName, value);
+    }
 
     public bool IsNotRenamingCustomMaterial => !IsRenamingCustomMaterial;
     public bool HasSelectedLibraryMaterial => SelectedLibraryMaterial != null;
     public bool CanDeleteMaterial => SelectedMaterial != null;
 
     public MaterialLibraryViewModel(PeriodicTableService ptService)
+        : this(ptService, System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Panex", "Data", "Material_User.json")) { }
+
+    internal MaterialLibraryViewModel(PeriodicTableService ptService, string userFilePath)
     {
         _ptService = ptService;
+        _userFilePath = userFilePath;
+        MaterialLibrary.CollectionChanged += (_, _) => _orderedLibrary = null;
     }
 
     partial void OnLibrarySearchTextChanged(string value) => ApplyLibraryFilter();
@@ -66,28 +82,52 @@ public partial class MaterialLibraryViewModel : ObservableObject
     {
         _currentSortColumn = columnName;
         _isSortAscending = ascending;
+        _orderedLibrary = null;
         ApplyLibraryFilter();
+    }
+
+    private Material[] OrderLibrary()
+    {
+        IOrderedEnumerable<Material> OrderBy<TKey>(Func<Material, TKey> key) =>
+            _isSortAscending ? MaterialLibrary.OrderBy(key) : MaterialLibrary.OrderByDescending(key);
+
+        var ordered = _currentSortColumn switch
+        {
+            "Category" => OrderBy(m => m.Category).ThenBy(m => m.Name),
+            "Density" => OrderBy(m => m.Density ?? 0).ThenBy(m => m.Name),
+            "Reference" => OrderBy(m => m.Reference).ThenBy(m => m.Name),
+            _ => OrderBy(m => m.Name),
+        };
+        return ordered.ToArray();
     }
 
     private void ApplyLibraryFilter()
     {
-        var tempList = MaterialLibrary.Where(m =>
-            (m.Category == "My Custom Materials" == ShowCustomMaterials) &&
-            (string.IsNullOrWhiteSpace(LibrarySearchText) || m.Name.Contains(LibrarySearchText, StringComparison.OrdinalIgnoreCase))
-        ).ToList();
+        var previousSelection = SelectedLibraryMaterial;
+        var query = LibrarySearchText.Trim();
+        _orderedLibrary ??= OrderLibrary();
+        var matches = _orderedLibrary.Where(m =>
+            (m.Category == "My Custom Materials") == ShowCustomMaterials &&
+            m.Name.Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
 
-        IEnumerable<Material> sortedList = _currentSortColumn switch
+        _results.ReplaceAll(matches);
+        SelectedLibraryMaterial = previousSelection != null && matches.Contains(previousSelection)
+            ? previousSelection : matches.FirstOrDefault();
+    }
+
+    // Keep the grid bound to the same collection and rebuild its rows only once.
+    private sealed class LibraryResults : ObservableCollection<Material>
+    {
+        public void ReplaceAll(List<Material> matches)
         {
-            "Category" => _isSortAscending ? tempList.OrderBy(m => m.Category).ThenBy(m => m.Name) : tempList.OrderByDescending(m => m.Category).ThenBy(m => m.Name),
-            "Density" => _isSortAscending ? tempList.OrderBy(m => m.Density ?? 0) : tempList.OrderByDescending(m => m.Density ?? 0),
-            "Reference" => _isSortAscending ? tempList.OrderBy(m => m.Reference).ThenBy(m => m.Name) : tempList.OrderByDescending(m => m.Reference).ThenBy(m => m.Name),
-            _ => _isSortAscending ? tempList.OrderBy(m => m.Name) : tempList.OrderByDescending(m => m.Name),
-        };
-
-        FilteredLibrary.Clear();
-        foreach (var m in sortedList) FilteredLibrary.Add(m);
-        if (SelectedLibraryMaterial == null || !FilteredLibrary.Contains(SelectedLibraryMaterial))
-            SelectedLibraryMaterial = FilteredLibrary.FirstOrDefault();
+            if (this.SequenceEqual(matches)) return;
+            CheckReentrancy();
+            Items.Clear();
+            foreach (var material in matches) Items.Add(material);
+            OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));
+            OnPropertyChanged(new PropertyChangedEventArgs("Item[]"));
+            OnCollectionChanged(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+        }
     }
 
     [RelayCommand]
@@ -109,48 +149,46 @@ public partial class MaterialLibraryViewModel : ObservableObject
 
         try
         {
-            target.Category = "My Custom Materials";
-            target.Reference = "Material_User";
+            var savedCopy = new Material
+            {
+                Name = target.Name,
+                Density = target.Density,
+                Category = "My Custom Materials",
+                Reference = "Material_User",
+                Citation = target.Citation,
+                Composition = new Dictionary<Element, double>(target.Composition)
+            };
 
-            var existing = MaterialLibrary.FirstOrDefault(m => m.Name == target.Name && m.Category == "My Custom Materials");
+            var existing = MaterialLibrary.FirstOrDefault(m => string.Equals(m.Name, savedCopy.Name, StringComparison.OrdinalIgnoreCase) && m.Category == "My Custom Materials");
             if (existing != null)
             {
                 if (RequestConfirmation != null)
                 {
-                    bool confirm = await RequestConfirmation.Invoke("Overwrite Material", $"A custom material named '{target.Name}' already exists. Do you want to overwrite it?", "Overwrite");
+                    bool confirm = await RequestConfirmation.Invoke("Overwrite Material", $"A custom material named '{savedCopy.Name}' already exists. Do you want to overwrite it?", "Overwrite");
                     if (!confirm) return;
                 }
-
-                MaterialLibrary.Remove(existing);
             }
 
-            MaterialLibrary.Add(target);
-            ForceSaveCustomLibrary();
+            SaveCustomLibrary(MaterialLibrary.Where(m => m != existing).Append(savedCopy));
+            if (existing != null) MaterialLibrary.Remove(existing);
+            MaterialLibrary.Add(savedCopy);
             LibrarySearchText = "";
             ShowCustomMaterials = true;
             ApplyLibraryFilter();
+            SelectedLibraryMaterial = savedCopy;
 
-            ShowAlert?.Invoke($"'{target.Name}' saved to your custom library!", "Success");
+            ShowAlert?.Invoke($"'{savedCopy.Name}' saved to your custom library!", "Success");
         }
         catch (Exception ex)
         {
             ShowAlert?.Invoke($"Could not save material:\n{ex.Message}", "Error");
         }
     }
-    public void ForceSaveCustomLibrary()
+
+    private void SaveCustomLibrary(IEnumerable<Material> materials)
     {
-        string appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        string userFilePath = System.IO.Path.Combine(appData, "Panex", "Data", "Material_User.json");
-
-        string? directory = System.IO.Path.GetDirectoryName(userFilePath);
-        if (!string.IsNullOrEmpty(directory) && !System.IO.Directory.Exists(directory))
-        {
-            System.IO.Directory.CreateDirectory(directory);
-        }
-
-        var customMaterials = MaterialLibrary.Where(m => m.Category == "My Custom Materials");
-        _ptService.SaveMaterialsToJson(customMaterials, userFilePath);
-        ApplyLibraryFilter();
+        var customMaterials = materials.Where(m => m.Category == "My Custom Materials");
+        _ptService.SaveMaterialsToJson(customMaterials, _userFilePath);
     }
 
     [RelayCommand]
@@ -158,7 +196,7 @@ public partial class MaterialLibraryViewModel : ObservableObject
     {
         if (SelectedLibraryMaterial?.Category == "My Custom Materials")
         {
-            _originalCustomMaterialName = SelectedLibraryMaterial.Name;
+            PendingName = SelectedLibraryMaterial.Name;
             IsRenamingCustomMaterial = true;
         }
     }
@@ -166,7 +204,6 @@ public partial class MaterialLibraryViewModel : ObservableObject
     [RelayCommand]
     private void CancelRenameCustomMaterial()
     {
-        if (SelectedLibraryMaterial != null) SelectedLibraryMaterial.Name = _originalCustomMaterialName;
         IsRenamingCustomMaterial = false;
     }
 
@@ -180,14 +217,47 @@ public partial class MaterialLibraryViewModel : ObservableObject
             if (!confirm) return;
         }
 
-        MaterialLibrary.Remove(mat);
-        ForceSaveCustomLibrary();
+        try
+        {
+            SaveCustomLibrary(MaterialLibrary.Where(m => m != mat));
+            MaterialLibrary.Remove(mat);
+            ApplyLibraryFilter();
+        }
+        catch (Exception ex)
+        {
+            ShowAlert?.Invoke($"Could not delete the material.\n{ex.Message}", "Library error");
+        }
     }
 
     [RelayCommand]
     private void SaveCustomMaterialName()
     {
+        var target = SelectedLibraryMaterial;
+        if (!IsRenamingCustomMaterial || target?.Category != "My Custom Materials") return;
+        string name = PendingName.Trim();
+        if (name.Length == 0 || MaterialLibrary.Any(m => m != target && m.Category == target.Category &&
+            string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            ShowAlert?.Invoke("Enter a unique, nonempty name for this material.", "Check material name");
+            return;
+        }
+
+        string previousName = target.Name;
+        target.Name = name;
+        try
+        {
+            SaveCustomLibrary(MaterialLibrary);
+        }
+        catch (Exception ex)
+        {
+            target.Name = previousName;
+            ShowAlert?.Invoke($"Could not save custom material library:\n{ex.Message}", "Error");
+            return;
+        }
         IsRenamingCustomMaterial = false;
-        ForceSaveCustomLibrary();
+        _orderedLibrary = null;
+        LibrarySearchText = "";
+        ApplyLibraryFilter();
+        SelectedLibraryMaterial = target;
     }
 }

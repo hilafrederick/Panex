@@ -28,6 +28,15 @@ namespace Panex.ViewModels
 
         public ObservableCollection<CurveStyle> CurveStyles { get; } = new();
 
+        public bool HasCustomXRange => UseCustomXLimits && IsValidRange(XMin, XMax, IsXLog);
+        public bool HasCustomYRange => UseCustomYLimits && IsValidRange(YMin, YMax, IsYLog);
+        public string RangeHint => (UseCustomXLimits && !HasCustomXRange) || (UseCustomYLimits && !HasCustomYRange)
+            ? "Using automatic limits. The minimum must be below the maximum. Log limits must be positive." : "";
+
+        internal static bool IsValidRange(double min, double max, bool log) =>
+            double.IsFinite(min) && double.IsFinite(max) && double.IsFinite(max - min) && min < max &&
+            (!log || (min > 0 && Math.Log10(min) < Math.Log10(max)));
+
         public PlotSettings(bool isXLog, bool isYLog, Action repaint)
         {
             _repaint = repaint;
@@ -55,6 +64,10 @@ namespace Panex.ViewModels
 
             UseCustomXLimits = false;
             UseCustomYLimits = false;
+            XMin = 0.001;
+            XMax = 100000;
+            YMin = 0.0001;
+            YMax = 10000;
 
             foreach (var style in CurveStyles)
             {
@@ -62,15 +75,21 @@ namespace Panex.ViewModels
             }
         }
 
-        partial void OnIsXLogChanged(bool value) => _repaint?.Invoke();
-        partial void OnIsYLogChanged(bool value) => _repaint?.Invoke();
+        private void RangeChanged()
+        {
+            OnPropertyChanged(nameof(RangeHint));
+            _repaint();
+        }
+
+        partial void OnIsXLogChanged(bool value) => RangeChanged();
+        partial void OnIsYLogChanged(bool value) => RangeChanged();
         partial void OnShowMajorGridChanged(bool value) => _repaint?.Invoke();
         partial void OnShowMinorGridChanged(bool value) => _repaint?.Invoke();
-        partial void OnUseCustomXLimitsChanged(bool value) => _repaint?.Invoke();
-        partial void OnXMinChanged(double value) => _repaint?.Invoke();
-        partial void OnXMaxChanged(double value) => _repaint?.Invoke();
-        partial void OnUseCustomYLimitsChanged(bool value) => _repaint?.Invoke();
-        partial void OnYMinChanged(double value) => _repaint?.Invoke();
-        partial void OnYMaxChanged(double value) => _repaint?.Invoke();
+        partial void OnUseCustomXLimitsChanged(bool value) => RangeChanged();
+        partial void OnXMinChanged(double value) => RangeChanged();
+        partial void OnXMaxChanged(double value) => RangeChanged();
+        partial void OnUseCustomYLimitsChanged(bool value) => RangeChanged();
+        partial void OnYMinChanged(double value) => RangeChanged();
+        partial void OnYMaxChanged(double value) => RangeChanged();
     }
 }

@@ -24,18 +24,27 @@ public class BuildupDataService
         {
             if (string.IsNullOrWhiteSpace(line)) continue;
             var parts = line.Split(',');
+            if (parts.Length < 7) continue;
 
-            int z = int.Parse(parts[0]);
-            if (elements.TryGetValue(z, out Element? element))
+            if (!int.TryParse(parts[0], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int z))
+                continue;
+
+            if (elements.TryGetValue(z, out Element? element) &&
+                double.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double energyMeV) &&
+                double.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double a) &&
+                double.TryParse(parts[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double b) &&
+                double.TryParse(parts[4], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double c) &&
+                double.TryParse(parts[5], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double d) &&
+                double.TryParse(parts[6], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double xk))
             {
                 var gp = new GpParameters
                 {
-                    EnergyMeV = double.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture),
-                    A = double.Parse(parts[2], System.Globalization.CultureInfo.InvariantCulture),
-                    B = double.Parse(parts[3], System.Globalization.CultureInfo.InvariantCulture),
-                    C = double.Parse(parts[4], System.Globalization.CultureInfo.InvariantCulture),
-                    D = double.Parse(parts[5], System.Globalization.CultureInfo.InvariantCulture),
-                    Xk = double.Parse(parts[6], System.Globalization.CultureInfo.InvariantCulture)
+                    EnergyMeV = energyMeV,
+                    A = a,
+                    B = b,
+                    C = c,
+                    D = d,
+                    Xk = xk
                 };
 
                 if (type == BuildupFactorType.Exposure)

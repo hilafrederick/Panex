@@ -23,10 +23,10 @@ public class PhotoatomicDataService : IPhotoatomicDataService
             var parts = line.Split(',');
             if (parts.Length < 6) continue;
 
-            if (int.TryParse(parts[0], out int z) &&
-                int.TryParse(parts[1], out int c) &&
-                int.TryParse(parts[2], out int s) &&
-                int.TryParse(parts[3], out int x) &&
+            if (int.TryParse(parts[0], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int z) &&
+                int.TryParse(parts[1], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int c) &&
+                int.TryParse(parts[2], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int s) &&
+                int.TryParse(parts[3], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int x) &&
                 double.TryParse(parts[4], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double energy) &&
                 double.TryParse(parts[5], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double crossSection))
             {

@@ -62,6 +62,7 @@ public partial class MainViewModel : ObservableObject
     {
         if (value)
         {
+            _selectionBeforeCompare = SelectedMaterial;
             foreach (var mat in Materials)
             {
                 mat.IsCompared = true;
@@ -83,8 +84,27 @@ public partial class MainViewModel : ObservableObject
             }
         }
 
+        UpdateComparisonState();
+    }
+
+    private Material? _selectionBeforeCompare;
+
+    public Material? SelectionAfterCompare =>
+        _selectionBeforeCompare != null && Materials.Contains(_selectionBeforeCompare)
+            ? _selectionBeforeCompare : ComparedMaterials.FirstOrDefault() ?? Materials.FirstOrDefault();
+
+    private void UpdateComparisonState()
+    {
         OnPropertyChanged(nameof(ShowMainContent));
         OnPropertyChanged(nameof(ShowEmptyState));
+        OnPropertyChanged(nameof(ShowEmptyComparison));
+        OnPropertyChanged(nameof(DepthInputHint));
+        OnPropertyChanged(nameof(ComparisonSummary));
+
+        // When leaving Compare, the ListView restores its single selection after
+        // the mode change. Validate the tab once that material is available.
+        if (!IsCompareMode && SelectedMaterial == null) return;
+
         OnPropertyChanged(nameof(HasValidDensity));
         OnPropertyChanged(nameof(HasBuildupFactors));
 
@@ -159,7 +179,12 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string userGridInput = "0.01, 0.05, 0.1, 0.5, 0.661657, 1.0, 1.25, 2.0, 5.0, 10.0";
     [ObservableProperty] private string targetMfpInput = "1, 2, 5, 10, 20, 30, 40";
 
-    partial void OnNValueChanged(double value) { TableVM.ClearCaches(); RefreshUIOnly(); }
+    partial void OnNValueChanged(double value)
+    {
+        if (!double.IsFinite(value) || value < 1) { NValue = 2; return; }
+        TableVM.ClearCaches();
+        RefreshUIOnly();
+    }
 
     partial void OnDepthIncludePhotoelectricChanged(bool value) { TableVM.ClearCaches(); RefreshUIOnly(); }
     partial void OnDepthIncludeCoherentChanged(bool value) { TableVM.ClearCaches(); RefreshUIOnly(); }
@@ -181,26 +206,49 @@ public partial class MainViewModel : ObservableObject
     partial void OnIsZeqModeChanged(bool value) { if (value) { IsBuildupPlotActive = false; TableVM.ClearCaches(); RefreshUIOnly(); } }
 
     partial void OnIsUserGridChanged(bool value) { TableVM.ClearCaches(); UpdateTables(); }
-    partial void OnUserGridInputChanged(string value) { TableVM.ClearCaches(); UpdateTables(); }
+    partial void OnUserGridInputChanged(string value)
+    {
+        OnPropertyChanged(nameof(EnergyInputHint));
+        TableVM.ClearCaches();
+        UpdateTables();
+    }
     partial void OnTargetMfpInputChanged(string value)
     {
         OnPropertyChanged(nameof(TargetMfps));
+        OnPropertyChanged(nameof(DepthInputHint));
         TableVM.ClearCaches();
         RefreshUIOnly();
     }
 
-    public double[] TargetMfps
+    public double[] TargetMfps => ParseValues(TargetMfpInput, 0, double.MaxValue, out _);
+
+    public string EnergyInputHint =>
+        ParseValues(UserGridInput, 0.001, 100000, out bool invalid).Length == 0
+            ? "Enter energies from 0.001 to 100000 MeV."
+            : invalid ? "Some entries were skipped. Use 0.001 to 100000 MeV." : "";
+
+    public string DepthInputHint
     {
         get
         {
-            var parts = TargetMfpInput.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries);
-            var mfps = new List<double>();
-            foreach (var part in parts)
-            {
-                if (double.TryParse(part, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double val) && val >= 0) mfps.Add(val);
-            }
-            return mfps.Distinct().OrderBy(x => x).ToArray();
+            var values = ParseValues(TargetMfpInput, 0, double.MaxValue, out bool invalid);
+            if (invalid || values.Length == 0) return "Enter nonnegative depths in MFP. Invalid entries are skipped.";
+            return IsCompareMode && values.Length > 1 ? $"Comparison uses the smallest depth ({values[0]} MFP)." : "";
         }
+    }
+
+    internal static double[] ParseValues(string input, double minimum, double maximum, out bool invalid)
+    {
+        var values = new SortedSet<double>();
+        invalid = false;
+        foreach (var part in input.Split(new[] { ',', ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (double.TryParse(part, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double value)
+                && double.IsFinite(value) && value >= minimum && value <= maximum)
+                values.Add(value);
+            else invalid = true;
+        }
+        return values.ToArray();
     }
     #endregion
 
@@ -217,6 +265,12 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string compoundFormulaInput = "H2O";
     [ObservableProperty] private string mixtureInput = "H2O 0.9\r\nNaCl 0.1";
     [ObservableProperty] private bool isMixtureByWeight = true;
+    private string _mixtureName = "";
+    public string MixtureName
+    {
+        get => _mixtureName;
+        set => SetProperty(ref _mixtureName, value);
+    }
 
     private string[] _densityMemories = new string[3] { "", "", "" };
     private string _mfpMemory = "";
@@ -270,9 +324,19 @@ public partial class MainViewModel : ObservableObject
     public bool IsNotRenamingCustomMaterial => !IsRenamingCustomMaterial;
 
     public bool HasSelectedLibraryMaterial => SelectedLibraryMaterial != null;
+    public bool CanLoadMaterial => HasSelectedLibraryMaterial && !IsRenamingCustomMaterial;
     public bool CanDeleteMaterial => SelectedMaterial != null;
-    public bool ShowMainContent => SelectedMaterial != null || IsCompareMode;
-    public bool ShowEmptyState => !ShowMainContent;
+    public bool ShowMainContent => IsCompareMode ? ComparedMaterials.Any() : SelectedMaterial != null;
+    public bool ShowEmptyState => !IsCompareMode && SelectedMaterial == null;
+    public bool ShowEmptyComparison => IsCompareMode && !ComparedMaterials.Any();
+    public string ComparisonSummary => $"{ComparedMaterials.Count()} of {Materials.Count} materials selected";
+    public bool CanCreateMaterial => SelectedInputTabIndex switch
+    {
+        0 => IsElementSelected,
+        1 => !string.IsNullOrWhiteSpace(CompoundFormulaInput),
+        2 => !string.IsNullOrWhiteSpace(MixtureInput),
+        _ => false
+    };
     public bool IsElementSelected => SelectedElementInput != null;
     public bool HasValidDensity => IsCompareMode
             ? ComparedMaterials.Any(m => m.Density > 0)
@@ -299,6 +363,7 @@ public partial class MainViewModel : ObservableObject
         if (!IsLoadMode && value >= 0 && value < 3) MaterialDensityInput = _densityMemories[value];
 
         IsMixtureMode = (value == 2);
+        OnPropertyChanged(nameof(CanCreateMaterial));
 
         OnPropertyChanged(nameof(IsCreateMode));
         UpdateMaterialName();
@@ -308,10 +373,9 @@ public partial class MainViewModel : ObservableObject
         ShowCustomMaterials = (value == 1);
     }
 
-    partial void OnCompoundFormulaInputChanged(string value) => UpdateMaterialName();
-    partial void OnMixtureInputChanged(string value) => UpdateMaterialName();
-    partial void OnMaterialDensityInputChanged(string value) => UpdateMaterialName();
-    partial void OnSelectedElementInputChanged(Element? value) { OnPropertyChanged(nameof(IsElementSelected)); UpdateMaterialName(); }
+    partial void OnCompoundFormulaInputChanged(string value) { UpdateMaterialName(); OnPropertyChanged(nameof(CanCreateMaterial)); }
+    partial void OnMixtureInputChanged(string value) { UpdateMaterialName(); OnPropertyChanged(nameof(CanCreateMaterial)); }
+    partial void OnSelectedElementInputChanged(Element? value) { OnPropertyChanged(nameof(IsElementSelected)); OnPropertyChanged(nameof(CanCreateMaterial)); UpdateMaterialName(); }
     partial void OnElementSearchTextChanged(string value) => ApplyElementFilter();
 
     partial void OnIsLoadModeChanging(bool value)
@@ -381,6 +445,7 @@ public partial class MainViewModel : ObservableObject
         LibraryVM = services.GetService<MaterialLibraryViewModel>()!;
         ChartVM = services.GetService<ChartViewModel>()!;
         TableVM = services.GetService<DataTableViewModel>()!;
+        currentPlotSettings = ChartVM.CrossSectionSettings;
 
         ChartVM.RequestRepaint += (s, e) => RequestRepaint?.Invoke(this, EventArgs.Empty);
         LibraryVM.ShowAlert += (msg, title) => ShowAlert?.Invoke(msg, title);
@@ -392,12 +457,13 @@ public partial class MainViewModel : ObservableObject
             {
                 OnPropertyChanged(nameof(SelectedLibraryMaterial));
                 OnPropertyChanged(nameof(HasSelectedLibraryMaterial));
+                OnPropertyChanged(nameof(CanLoadMaterial));
 
                 if (IsLoadMode)
                 {
                     MaterialDensityInput = LibraryVM.SelectedLibraryMaterial?.Density?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
                     OnPropertyChanged(nameof(IsCreateMode));
-        UpdateMaterialName();
+                    UpdateMaterialName();
                     UpdatePreviewCompositionTable();
                 }
             }
@@ -405,6 +471,12 @@ public partial class MainViewModel : ObservableObject
             {
                 OnPropertyChanged(nameof(ShowCustomMaterials));
                 SelectedLoadTabIndex = LibraryVM.ShowCustomMaterials ? 1 : 0;
+            }
+            else if (e.PropertyName == nameof(LibraryVM.IsRenamingCustomMaterial))
+            {
+                OnPropertyChanged(nameof(IsRenamingCustomMaterial));
+                OnPropertyChanged(nameof(IsNotRenamingCustomMaterial));
+                OnPropertyChanged(nameof(CanLoadMaterial));
             }
         };
 
@@ -416,6 +488,7 @@ public partial class MainViewModel : ObservableObject
             {
                 IsCompareMode = false;
             }
+            else if (IsCompareMode) UpdateComparisonState();
         };
     }
 
@@ -538,15 +611,15 @@ public partial class MainViewModel : ObservableObject
 
     #region UI & Interaction Logic
     [RelayCommand]
-    private async Task CreateMaterial()
+    private void CreateMaterial()
     {
-        await Task.Delay(200); // Yield briefly so the drawer close animation runs smoothly
+        if (IsLoadMode ? !CanLoadMaterial : !CanCreateMaterial) return;
 
         double? density = null;
         if (!string.IsNullOrWhiteSpace(MaterialDensityInput))
         {
-            if (double.TryParse(MaterialDensityInput, out double d)) density = d;
-            else { ShowAlert?.Invoke("Density must be a valid number.", "Error"); return; }
+            if (double.TryParse(MaterialDensityInput, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double d) && d > 0 && !double.IsNaN(d) && !double.IsInfinity(d)) density = d;
+            else { ShowAlert?.Invoke("Enter a positive density in g/cm³ using a decimal point, or leave the field blank.", "Check density"); return; }
         }
 
         try
@@ -565,17 +638,22 @@ public partial class MainViewModel : ObservableObject
             {
                 if (SelectedInputTabIndex == 0 && SelectedElementInput != null) newMat = _ptService.CreateFromElement(MaterialNameInput, SelectedElementInput, density);
                 else if (SelectedInputTabIndex == 1) newMat = _ptService.CreateFromCompound(MaterialNameInput, CompoundFormulaInput, density);
-                else if (SelectedInputTabIndex == 2) newMat = _ptService.CreateFromMixture(MaterialNameInput, MixtureInput, density, IsMixtureByWeight);
+                else if (SelectedInputTabIndex == 2)
+                {
+                    string name = string.IsNullOrWhiteSpace(MixtureName) ? MaterialNameInput : MixtureName.Trim();
+                    newMat = _ptService.CreateFromMixture(name, MixtureInput, density, IsMixtureByWeight);
+                }
             }
 
             if (newMat != null)
             {
+                newMat.IsCompared = IsCompareMode;
                 Materials.Add(newMat);
-                SelectedMaterial = newMat;
+                if (!IsCompareMode) SelectedMaterial = newMat;
                 MaterialCreated?.Invoke(this, EventArgs.Empty);
             }
         }
-        catch (Exception ex) { ShowAlert?.Invoke($"Error:\n{ex.Message}", "Error"); }
+        catch (Exception ex) { ShowAlert?.Invoke(ex.Message, "Check material details"); }
     }
 
     public void SortLibrary(string columnName, bool ascending) => LibraryVM.SortLibrary(columnName, ascending);
@@ -604,13 +682,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void ToggleMaterialCompare()
     {
-        if (IsCompareMode)
-        {
-            OnPropertyChanged(nameof(HasValidDensity));
-            OnPropertyChanged(nameof(HasBuildupFactors));
-
-            RefreshUIOnly();
-        }
+        if (IsCompareMode) UpdateComparisonState();
     }
 
     private bool _suppressRefresh = false;
@@ -620,6 +692,7 @@ public partial class MainViewModel : ObservableObject
     {
         if (value == null)
         {
+            _refreshCts?.Cancel();
             IsotopeOptions.Clear();
             SubshellOptions.Clear();
             TableVM.ClearCaches();
@@ -659,6 +732,8 @@ public partial class MainViewModel : ObservableObject
         ValidateCurrentTab();
 
         await Task.Delay(50);
+        if (SelectedMaterial == null) { IsLoading = false; return; }
+        TableVM.ClearCaches();
         PopulateDetailedOptions();
         UpdateCompositionTable();
 
@@ -671,12 +746,13 @@ public partial class MainViewModel : ObservableObject
     {
         if (_suppressRefresh) return;
         _refreshCts?.Cancel();
-        _refreshCts = new System.Threading.CancellationTokenSource();
-        var token = _refreshCts.Token;
+        var cts = new System.Threading.CancellationTokenSource();
+        _refreshCts = cts;
+        var token = cts.Token;
 
         var currentMaterial = SelectedMaterial;
 
-        if (currentMaterial == null && !IsCompareMode) { IsLoading = false; RequestRepaint?.Invoke(this, EventArgs.Empty); return; }
+        if (currentMaterial == null && !IsCompareMode) { _refreshCts = null; IsLoading = false; cts.Dispose(); RequestRepaint?.Invoke(this, EventArgs.Empty); return; }
 
         IsLoading = true;
         try
@@ -687,13 +763,13 @@ public partial class MainViewModel : ObservableObject
 
                 if (currentMaterial != null)
                 {
-                    currentMaterial.GetTotalCrossSectionCurve();
+                    currentMaterial.GetTotalCrossSectionCurve(token);
                     if (token.IsCancellationRequested) return;
-                    currentMaterial.GetEffectiveAtomicNumberCurve();
+                    currentMaterial.GetEffectiveAtomicNumberCurve(token);
                     if (token.IsCancellationRequested) return;
-                    currentMaterial.GetPhotonuclearCrossSectionCurve();
+                    currentMaterial.GetPhotonuclearCrossSectionCurve(token);
                     if (token.IsCancellationRequested) return;
-                    if (currentMaterial.Density > 0) currentMaterial.GetTotalMassAttenuationCurve();
+                    if (currentMaterial.Density > 0) currentMaterial.GetTotalMassAttenuationCurve(token);
                 }
             }, token);
 
@@ -715,9 +791,9 @@ public partial class MainViewModel : ObservableObject
             RequestRepaint?.Invoke(this, EventArgs.Empty);
             await Task.Delay(50, token);
         }
-        catch (TaskCanceledException) { }
+        catch (OperationCanceledException) { }
         catch (Exception ex) { ShowAlert?.Invoke($"Error calculating material data:\n{ex.Message}", "Calculation Error"); }
-        finally { if (!token.IsCancellationRequested) IsLoading = false; }
+        finally { if (ReferenceEquals(_refreshCts, cts)) { _refreshCts = null; IsLoading = false; } cts.Dispose(); }
     }
 
     private void RefreshUIOnly()
@@ -727,11 +803,21 @@ public partial class MainViewModel : ObservableObject
         RequestRepaint?.Invoke(this, EventArgs.Empty);
     }
 
-    public void ChangeDatabaseLibrary(string libraryType)
+    public string ChangeDatabaseLibrary(string libraryType)
     {
+        if (_ptService.CurrentLibrary == libraryType || IsLoading) return _ptService.CurrentLibrary;
         IsLoading = true;
 
-        _ptService.SwitchPhotoatomicLibrary(libraryType);
+        try
+        {
+            _ptService.SwitchPhotoatomicLibrary(libraryType);
+        }
+        catch (Exception ex)
+        {
+            IsLoading = false;
+            ShowAlert?.Invoke($"Could not load {libraryType}. {_ptService.CurrentLibrary} is still active.\n{ex.Message}", "Database error");
+            return _ptService.CurrentLibrary;
+        }
 
         foreach (var mat in Materials) mat.ClearCaches();
         foreach (var mat in MaterialLibrary) mat.ClearCaches();
@@ -740,8 +826,11 @@ public partial class MainViewModel : ObservableObject
 
         // Refresh subshell and isotope options for the newly loaded library
         PopulateDetailedOptions();
+        OnPropertyChanged(nameof(HasBuildupFactors));
+        ValidateCurrentTab();
 
         RefreshAll();
+        return _ptService.CurrentLibrary;
     }
 
     private void PopulateDetailedOptions()
@@ -782,9 +871,7 @@ public partial class MainViewModel : ObservableObject
             sb.AppendLine($"{iso.A}\t{iso.Mass:F5}\t{iso.Abundance:P3}");
         }
 
-        var dp = new Windows.ApplicationModel.DataTransfer.DataPackage();
-        dp.SetText(sb.ToString());
-        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(dp);
+        ClipboardHelper.TrySetText(sb.ToString());
     }
 
     [RelayCommand]
@@ -800,9 +887,7 @@ public partial class MainViewModel : ObservableObject
             sb.AppendLine($"{row.Symbol}\t{row.FractionText}");
         }
 
-        var dp = new Windows.ApplicationModel.DataTransfer.DataPackage();
-        dp.SetText(sb.ToString());
-        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(dp);
+        ClipboardHelper.TrySetText(sb.ToString());
     }
 
     #endregion
@@ -846,7 +931,12 @@ public partial class MainViewModel : ObservableObject
 
     public void PlotBuildupTo(ScottPlot.Plot plot)
     {
-        if (IsCompareMode) ChartVM.PlotBuildupComparisonTo(plot, ComparedMaterials, TargetMfps.FirstOrDefault(), SelectedBuildupType);
+        if (IsCompareMode)
+        {
+            var mfp = TargetMfps;
+            if (mfp.Length > 0) ChartVM.PlotBuildupComparisonTo(plot, ComparedMaterials, mfp[0], SelectedBuildupType);
+            else ChartVM.PlotBuildupComparisonTo(plot, Enumerable.Empty<Material>(), 0, SelectedBuildupType);
+        }
         else ChartVM.PlotBuildupTo(plot, SelectedMaterial, TargetMfps, SelectedBuildupType);
     }
 
@@ -856,8 +946,14 @@ public partial class MainViewModel : ObservableObject
 
         if (IsUserGrid)
         {
-            foreach (var p in UserGridInput.Split(new[] { ',', ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
-                if (double.TryParse(p, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double e)) energies.Add(e);
+            return ParseValues(UserGridInput, 0.001, 100000, out _).ToList();
+        }
+        else if (IsCompareMode)
+        {
+            foreach (var mat in ComparedMaterials)
+            {
+                energies.AddRange(mat.GetMasterEnergyGrid());
+            }
         }
         else if (SelectedMaterial != null) energies.AddRange(SelectedMaterial.GetMasterEnergyGrid());
 
@@ -867,42 +963,52 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void UpdateTables()
     {
-        var energies = GetEnergyGrid();
+        if (!ShowGrid || !ShowMainContent) return;
 
-        if (IsCompareMode)
+        // A natural grid can contain thousands of energies. Only generate the visible table.
+        var energies = SelectedMainTabIndex == 5 ? new List<double>() : GetEnergyGrid();
+        var compared = ComparedMaterials.ToArray();
+        switch (SelectedMainTabIndex)
         {
-            TableVM.UpdateCrossSectionComparisonTable(ComparedMaterials, energies, DepthIncludePhotoelectric, DepthIncludeCoherent, DepthIncludeIncoherent, DepthIncludePair, DepthIncludeTriplet, DepthIncludePhotonuclear);
-            TableVM.UpdateMacComparisonTable(ComparedMaterials, energies, DepthIncludePhotoelectric, DepthIncludeCoherent, DepthIncludeIncoherent, DepthIncludePair, DepthIncludeTriplet, DepthIncludePhotonuclear);
-            TableVM.UpdateLacComparisonTable(ComparedMaterials, energies, DepthIncludePhotoelectric, DepthIncludeCoherent, DepthIncludeIncoherent, DepthIncludePair, DepthIncludeTriplet, DepthIncludePhotonuclear);
-            TableVM.UpdateDepthsComparisonTable(ComparedMaterials, energies, NValue, DepthIncludePhotoelectric, DepthIncludeCoherent, DepthIncludeIncoherent, DepthIncludePair, DepthIncludeTriplet, DepthIncludePhotonuclear);
-            TableVM.UpdateZeffComparisonTable(ComparedMaterials, energies, CompareUseInterpolatedZeff, DepthIncludePhotoelectric, DepthIncludeCoherent, DepthIncludeIncoherent, DepthIncludePair, DepthIncludeTriplet, DepthIncludePhotonuclear);
-            TableVM.UpdateBuildupComparisonTable(ComparedMaterials, TargetMfps.FirstOrDefault(), SelectedBuildupType);
+            case 0:
+                if (IsCompareMode) TableVM.UpdateCrossSectionComparisonTable(compared, energies, DepthIncludePhotoelectric, DepthIncludeCoherent, DepthIncludeIncoherent, DepthIncludePair, DepthIncludeTriplet, DepthIncludePhotonuclear);
+                else TableVM.UpdateCrossSectionDataTable(SelectedMaterial!, energies, ShowTotal, ShowCoherent, ShowIncoherent, ShowPhotoelectric, ShowPair, ShowTriplet, ShowPhotonuclear, IsotopeOptions, SubshellOptions);
+                OnPropertyChanged(nameof(CrossSectionHeaders));
+                OnPropertyChanged(nameof(CrossSectionData));
+                break;
+            case 1:
+                if (IsCompareMode) TableVM.UpdateMacComparisonTable(compared, energies, DepthIncludePhotoelectric, DepthIncludeCoherent, DepthIncludeIncoherent, DepthIncludePair, DepthIncludeTriplet, DepthIncludePhotonuclear);
+                else TableVM.UpdateMacDataTable(SelectedMaterial!, energies, ShowTotal, ShowCoherent, ShowIncoherent, ShowPhotoelectric, ShowPair, ShowTriplet, ShowPhotonuclear, IsotopeOptions, SubshellOptions);
+                OnPropertyChanged(nameof(MacHeaders));
+                OnPropertyChanged(nameof(MacData));
+                break;
+            case 2:
+                if (IsCompareMode) TableVM.UpdateLacComparisonTable(compared, energies, DepthIncludePhotoelectric, DepthIncludeCoherent, DepthIncludeIncoherent, DepthIncludePair, DepthIncludeTriplet, DepthIncludePhotonuclear);
+                else TableVM.UpdateLacDataTable(SelectedMaterial!, energies, ShowTotal, ShowCoherent, ShowIncoherent, ShowPhotoelectric, ShowPair, ShowTriplet, ShowPhotonuclear, IsotopeOptions, SubshellOptions);
+                OnPropertyChanged(nameof(LacHeaders));
+                OnPropertyChanged(nameof(LacData));
+                break;
+            case 3:
+                if (IsCompareMode) TableVM.UpdateDepthsComparisonTable(compared, energies, NValue, DepthIncludePhotoelectric, DepthIncludeCoherent, DepthIncludeIncoherent, DepthIncludePair, DepthIncludeTriplet, DepthIncludePhotonuclear);
+                else TableVM.UpdateDepthsDataTable(SelectedMaterial!, energies, NValue, DepthIncludePhotoelectric, DepthIncludeCoherent, DepthIncludeIncoherent, DepthIncludePair, DepthIncludeTriplet, DepthIncludePhotonuclear);
+                OnPropertyChanged(nameof(DepthsHeaders));
+                OnPropertyChanged(nameof(DepthsData));
+                break;
+            case 4:
+                if (IsCompareMode) TableVM.UpdateZeffComparisonTable(compared, energies, CompareUseInterpolatedZeff, DepthIncludePhotoelectric, DepthIncludeCoherent, DepthIncludeIncoherent, DepthIncludePair, DepthIncludeTriplet, DepthIncludePhotonuclear);
+                else TableVM.UpdateZeffDataTable(SelectedMaterial!, energies);
+                OnPropertyChanged(nameof(ZeffHeaders));
+                OnPropertyChanged(nameof(ZeffData));
+                break;
+            case 5:
+                var depths = TargetMfps;
+                if (IsCompareMode)
+                    TableVM.UpdateBuildupComparisonTable(depths.Length == 0 ? Array.Empty<Material>() : compared, depths.FirstOrDefault(), SelectedBuildupType);
+                else TableVM.UpdateBuildupDataTable(SelectedMaterial!, depths, SelectedBuildupType);
+                OnPropertyChanged(nameof(BuildupHeaders));
+                OnPropertyChanged(nameof(BuildupData));
+                break;
         }
-        else
-        {
-            if (SelectedMaterial == null) return;
-
-            TableVM.UpdateCrossSectionDataTable(SelectedMaterial, energies, ShowTotal, ShowCoherent, ShowIncoherent, ShowPhotoelectric, ShowPair, ShowTriplet, ShowPhotonuclear, IsotopeOptions, SubshellOptions);
-            TableVM.UpdateMacDataTable(SelectedMaterial, energies, ShowTotal, ShowCoherent, ShowIncoherent, ShowPhotoelectric, ShowPair, ShowTriplet, ShowPhotonuclear, IsotopeOptions, SubshellOptions);
-            TableVM.UpdateLacDataTable(SelectedMaterial, energies, ShowTotal, ShowCoherent, ShowIncoherent, ShowPhotoelectric, ShowPair, ShowTriplet, ShowPhotonuclear, IsotopeOptions, SubshellOptions);
-            TableVM.UpdateDepthsDataTable(SelectedMaterial, energies, NValue, DepthIncludePhotoelectric, DepthIncludeCoherent, DepthIncludeIncoherent, DepthIncludePair, DepthIncludeTriplet, DepthIncludePhotonuclear);
-            TableVM.UpdateZeffDataTable(SelectedMaterial, energies);
-            TableVM.UpdateBuildupDataTable(SelectedMaterial, TargetMfps, SelectedBuildupType);
-        }
-
-        OnPropertyChanged(nameof(CrossSectionData));
-        OnPropertyChanged(nameof(MacData));
-        OnPropertyChanged(nameof(LacData));
-        OnPropertyChanged(nameof(DepthsData));
-        OnPropertyChanged(nameof(ZeffData));
-        OnPropertyChanged(nameof(BuildupData));
-
-        OnPropertyChanged(nameof(CrossSectionHeaders));
-        OnPropertyChanged(nameof(MacHeaders));
-        OnPropertyChanged(nameof(LacHeaders));
-        OnPropertyChanged(nameof(DepthsHeaders));
-        OnPropertyChanged(nameof(ZeffHeaders));
-        OnPropertyChanged(nameof(BuildupHeaders));
     }
 
     private void UpdateMaterialName()
@@ -938,7 +1044,7 @@ public partial class MainViewModel : ObservableObject
                 Name = kvp.Key.Name,
                 AtomicMass = kvp.Key.AtomicMass,
                 AtomFraction = kvp.Value,
-                MassFraction = (kvp.Key.AtomicMass * kvp.Value) / totalMass
+                MassFraction = totalMass > 0 ? (kvp.Key.AtomicMass * kvp.Value) / totalMass : 0.0
             });
         }
     }
@@ -953,9 +1059,7 @@ public partial class MainViewModel : ObservableObject
 
         foreach (var row in CompositionTable) sb.AppendLine($"{row.Z}\t{row.Symbol}\t{row.Name}\t{row.AtomicMassString}\t{row.AtomFractionString}\t{row.MassFractionString}");
 
-        var dp = new Windows.ApplicationModel.DataTransfer.DataPackage();
-        dp.SetText(sb.ToString());
-        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(dp);
+        ClipboardHelper.TrySetText(sb.ToString());
     }
     #endregion
 }
