@@ -1,0 +1,56 @@
+name: Bug Report
+description: Report a defect in Panex (physics calculations, data tables, plotting, materials, or installer)
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for testing the Panex public beta and reporting a bug! Remove private local paths before sharing. Report security issues privately using the [security policy](https://github.com/hilafrederick/Panex/security/policy).
+  - type: input
+    id: version
+    attributes:
+      label: Panex version & package
+      placeholder: "e.g., 1.0.0-beta.1 (Setup.exe / source build)"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Windows version and architecture
+      placeholder: "e.g., Windows 11 24H2 x64"
+    validations:
+      required: false
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      options:
+        - Cross Section / Mass & Linear Attenuation
+        - Depths (MFP / HVL / TVL) / Effective Z
+        - Buildup Factors (EBF / EABF / Zeq)
+        - Photoatomic library (LLNL EPDL / NIST XCOM)
+        - Photonuclear data (JENDL-5) / Isotopes
+        - Material Composer / Reference Libraries (ESTAR, PNNL, Custom)
+        - Interactive plots (ScottPlot) / Data table / Export & Clipboard
+        - Installer / Startup / Light & Dark theme
+        - Documentation / Other
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the observed behavior and what you expected instead. For numerical discrepancies, include the material, density, energy (MeV), library, and reference value if available.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Select database (LLNL EPDL or NIST XCOM)...
+        2. Load or create material ...
+        3. Open tab ... and observe ...
+    validations:
+      required: true

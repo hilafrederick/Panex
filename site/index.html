@@ -1,0 +1,1242 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panex — Photon Attenuation &amp; Cross-Section Studio</title>
+  <meta name="description" content="Open-source Windows desktop studio for photon interaction cross sections, mass and linear attenuation coefficients, MFP/HVL/TVL shielding depths, effective atomic numbers (Zeff), and ANSI/ANS-6.4.3 buildup factors using LLNL EPDL, NIST XCOM, and JENDL-5.">
+  <meta name="keywords" content="Panex, photon attenuation, cross section, radiation shielding, NIST XCOM, LLNL EPDL, EPICS2025, JENDL-5, photonuclear, buildup factor, EBF, EABF, Zeff, HVL, TVL, MFP, WinUI 3, DOST-PNRI, open-source">
+  <meta name="author" content="Frederick C. Hila, DOST-PNRI">
+  <link rel="canonical" href="https://hilafrederick.github.io/Panex/">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="icon" href="favicon.ico">
+
+  <!-- Open Graph / Social Preview -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Panex — Photon Attenuation &amp; Cross-Section Studio">
+  <meta property="og:description" content="Calculate, visualize, and compare photon cross sections, attenuation coefficients, shielding depths, effective Z, and buildup factors with LLNL EPDL, NIST XCOM, JENDL-5, and ANSI/ANS-6.4.3. Public beta for Windows x64.">
+  <meta property="og:url" content="https://hilafrederick.github.io/Panex/">
+  <meta property="og:image" content="https://hilafrederick.github.io/Panex/assets/og-preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Panex Public Beta v1.0.0-beta.1 banner showing the Spectrum P-Ribbon logo and supported libraries: LLNL EPDL, NIST XCOM, JENDL-5, ANSI/ANS-6.4.3.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Panex — Photon Attenuation &amp; Cross-Section Studio">
+  <meta name="twitter:description" content="Open-source Windows desktop studio for photon cross sections, attenuation coefficients, shielding depths, Zeff, and buildup factors. Download v1.0.0-beta.1 for Windows x64.">
+  <meta name="twitter:image" content="https://hilafrederick.github.io/Panex/assets/og-preview.png">
+  <meta name="twitter:image:alt" content="Panex Public Beta v1.0.0-beta.1 banner showing the Spectrum P-Ribbon logo and supported libraries.">
+
+  <!-- Structured data for search engines -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://hilafrederick.github.io/Panex/#software",
+        "name": "Panex",
+        "softwareVersion": "1.0.0-beta.1",
+        "applicationCategory": "ScientificApplication",
+        "operatingSystem": "Windows 10 (1809+) / Windows 11 x64",
+        "url": "https://hilafrederick.github.io/Panex/",
+        "downloadUrl": "https://github.com/hilafrederick/Panex/releases/download/v1.0.0-beta.1/Panex-v1.0.0-beta.1-win-x64-Setup.exe",
+        "description": "Native Windows desktop application for calculating, visualizing, and comparing photon interaction cross sections, attenuation coefficients, shielding depths, effective atomic numbers (Zeff), and ANSI/ANS-6.4.3 gamma-ray buildup factors.",
+        "author": {
+          "@type": "Person",
+          "name": "Frederick C. Hila",
+          "affiliation": {
+            "@type": "Organization",
+            "name": "DOST - Philippine Nuclear Research Institute (DOST-PNRI)"
+          }
+        }
+      },
+      {
+        "@type": "SoftwareSourceCode",
+        "name": "Panex source code",
+        "codeRepository": "https://github.com/hilafrederick/Panex",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "targetProduct": {
+          "@id": "https://hilafrederick.github.io/Panex/#software"
+        }
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    :root {
+      color-scheme: light dark;
+      --scroll-offset: 78px;
+      --bg: #f8fafd;
+      --surface: #ffffff;
+      --surface-soft: #eff3f9;
+      --border: #dbe3ef;
+      --text: #0f172a;
+      --text-2: #334155;
+      --muted: #5a6a82;
+      --accent: #1d4ed8;
+      --accent-hover: #1e40af;
+      --accent-soft: #e8f0ff;
+      --on-accent: #ffffff;
+      --teal: #0d9488;
+      --violet: #6d28d9;
+      --brand-grad: linear-gradient(90deg, #14b8a6 0%, #2563eb 52%, #7c3aed 100%);
+      --warn-bg: #fff8e6;
+      --warn-border: #eab308;
+      --warn-text: #713f12;
+      --shadow: 0 20px 48px rgba(15, 23, 42, 0.08);
+      --radius: 16px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1220;
+        --surface: #111a2c;
+        --surface-soft: #162238;
+        --border: #26344e;
+        --text: #f1f5f9;
+        --text-2: #cbd5e1;
+        --muted: #94a3b8;
+        --accent: #60a5fa;
+        --accent-hover: #93c5fd;
+        --accent-soft: rgba(96, 165, 250, 0.14);
+        --on-accent: #0b1220;
+        --teal: #2dd4bf;
+        --violet: #a78bfa;
+        --warn-bg: #252218;
+        --warn-border: #8c722d;
+        --warn-text: #fde68a;
+        --shadow: 0 20px 48px rgba(0, 0, 0, 0.3);
+      }
+    }
+
+    * { box-sizing: border-box; }
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: var(--scroll-offset);
+    }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--text);
+      background-color: var(--bg);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+    body::before {
+      content: "";
+      display: block;
+      height: 3px;
+      background: var(--brand-grad);
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    code { overflow-wrap: anywhere; }
+
+    .container {
+      width: min(1160px, calc(100% - 3rem));
+      margin: 0 auto;
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 3px;
+      z-index: 20;
+      backdrop-filter: blur(10px);
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      min-height: 64px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.65rem;
+      font-weight: 700;
+      font-size: 1.06rem;
+      color: var(--text);
+      text-decoration: none;
+    }
+    .brand img { width: 30px; height: 30px; display: block; }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 1.45rem;
+      flex-wrap: wrap;
+      font-size: 0.92rem;
+      font-weight: 500;
+    }
+    .nav-links a { color: var(--text-2); padding: 0.35rem 0; }
+    .nav-links a:hover { color: var(--accent); text-decoration: none; }
+
+    /* Hero */
+    .hero {
+      margin: 0;
+      padding: 4rem 0 0;
+    }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.38fr) minmax(300px, 0.92fr);
+      align-items: center;
+      gap: clamp(2rem, 5vw, 4.5rem);
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.28rem 0.82rem;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--teal) 10%, var(--surface));
+      border: 1px solid color-mix(in srgb, var(--teal) 35%, var(--border));
+      color: var(--text-2);
+      font-size: 0.84rem;
+      font-weight: 600;
+      margin-bottom: 1.15rem;
+    }
+    .pill-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--teal);
+      flex-shrink: 0;
+    }
+    h1 {
+      margin: 0 0 1.05rem;
+      max-width: 18ch;
+      font-size: clamp(2.4rem, 4.2vw, 3.6rem);
+      line-height: 1.07;
+      letter-spacing: -0.04em;
+      text-wrap: balance;
+    }
+    .subtitle {
+      margin: 0 0 1.65rem;
+      max-width: 58ch;
+      font-size: clamp(1.04rem, 1.45vw, 1.14rem);
+      color: var(--text-2);
+      line-height: 1.62;
+    }
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.55rem;
+      min-height: 48px;
+      padding: 0.75rem 1.3rem;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.96rem;
+      border: 1px solid transparent;
+      transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+      text-decoration: none !important;
+      cursor: pointer;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary {
+      background: var(--accent);
+      color: var(--on-accent);
+      box-shadow: 0 4px 12px rgba(29, 78, 216, 0.22);
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-meta { font-weight: 400; font-size: 0.88rem; opacity: 0.92; }
+    .btn-label { display: inline-flex; align-items: center; gap: 0.5rem; }
+    .btn-label svg { flex-shrink: 0; }
+    .download-meta {
+      font-size: 0.88rem;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+    .download-meta p { margin: 0; }
+    .download-meta p + p { margin-top: 0.2rem; }
+    .download-meta a { color: var(--text-2); text-decoration: underline; text-underline-offset: 2px; }
+    .download-meta a:hover { color: var(--accent); }
+
+    /* Hero Brand Showcase Card */
+    .hero-visual {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 2rem 1.75rem 1.5rem;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .hero-visual::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 75% 25%, color-mix(in srgb, var(--violet) 13%, transparent), transparent 55%),
+        radial-gradient(circle at 25% 75%, color-mix(in srgb, var(--teal) 12%, transparent), transparent 55%);
+      pointer-events: none;
+    }
+    .hero-visual-inner {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    .hero-logo {
+      width: min(210px, 60%);
+      height: auto;
+      display: block;
+      margin: 0.25rem 0 1.25rem;
+      filter: drop-shadow(0 16px 28px rgba(37, 99, 235, 0.18));
+    }
+    .stat-strip {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.7rem;
+      width: 100%;
+    }
+    .stat-tile {
+      padding: 0.75rem 0.85rem;
+      border-radius: 12px;
+      background: color-mix(in srgb, var(--surface-soft) 85%, transparent);
+      border: 1px solid var(--border);
+      text-align: left;
+    }
+    .stat-val {
+      display: block;
+      font-size: 1.08rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      line-height: 1.25;
+    }
+    .stat-label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 0.12rem;
+    }
+
+    /* Library Chip Strip */
+    .chip-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      margin-top: 2rem;
+      padding-top: 1.4rem;
+      border-top: 1px solid var(--border);
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.34rem 0.78rem;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-2);
+    }
+    .chip span { color: var(--muted); font-weight: 400; }
+
+    /* Optional Drop-In Screenshot Showcase Styles (uncomment HTML block below hero when adding screenshots) */
+    .showcase {
+      margin: 2.5rem 0 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .tabs {
+      display: flex;
+      gap: 0.35rem;
+      padding: 0.65rem 0.8rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-2);
+      font: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 0.45rem 0.95rem;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .tab-btn[aria-selected="true"] {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: var(--surface);
+    }
+    .shot-panel[hidden] { display: none; }
+    .shot-frame { padding: 0.75rem; background: var(--surface-soft); }
+    .shot-panel img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 5px; }
+    .shot-caption {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.75rem 1.5rem;
+      padding: 1rem 1.25rem;
+      font-size: 0.9rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+    }
+    .shot-caption p { margin: 0; }
+
+    /* Sections */
+    section { margin: clamp(3.5rem, 6vw, 5.5rem) 0 0; }
+    .section-head { margin-bottom: 1.65rem; }
+    .section-head h2 {
+      margin: 0 0 0.45rem;
+      font-size: clamp(1.65rem, 2.8vw, 2.15rem);
+      letter-spacing: -0.035em;
+      line-height: 1.2;
+    }
+    .section-head p {
+      margin: 0;
+      color: var(--muted);
+      max-width: 72ch;
+      font-size: 1.01rem;
+    }
+
+    /* Steps */
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.75rem;
+    }
+    .step {
+      display: grid;
+      grid-template-columns: 36px minmax(0, 1fr);
+      align-items: start;
+      gap: 0.85rem;
+      padding: 1.25rem 0 0;
+      border-top: 1px solid var(--border);
+    }
+    .step-num {
+      display: inline-grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 0.88rem;
+    }
+    .step h3 { margin: 0 0 0.35rem; font-size: 1.07rem; line-height: 1.35; }
+    .step p { margin: 0; color: var(--text-2); }
+
+    /* Capabilities Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.7rem 2.25rem;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: clamp(1.25rem, 2.5vw, 1.75rem);
+    }
+    .grid .card {
+      background: transparent;
+      border: 0;
+      border-top: 1px solid var(--border);
+      border-radius: 0;
+      padding: 1.25rem 0 0.75rem;
+    }
+    .card h3 { margin: 0 0 0.55rem; font-size: 1.11rem; line-height: 1.38; }
+    .capability-heading {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .capability-icon {
+      display: grid;
+      place-items: center;
+      flex: 0 0 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .capability-icon svg {
+      width: 22px;
+      height: 22px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .card p { margin: 0; color: var(--text-2); }
+    .card p + p { margin-top: 0.85rem; }
+
+    /* Expandable details */
+    .detail-panel {
+      margin-top: 1.5rem;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+    .detail-panel summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      min-height: 48px;
+      padding: 0.8rem 1.15rem;
+      color: var(--text);
+      font-weight: 600;
+      list-style: none;
+      cursor: pointer;
+    }
+    summary::-webkit-details-marker { display: none; }
+    .detail-panel summary::after {
+      content: "";
+      flex: 0 0 0.5rem;
+      width: 0.5rem;
+      height: 0.5rem;
+      margin-right: 0.2rem;
+      border-right: 2px solid currentColor;
+      border-bottom: 2px solid currentColor;
+      transform: rotate(45deg);
+    }
+    details[open] > summary::after { transform: rotate(225deg); }
+    .detail-panel summary:hover { color: var(--accent); }
+    .detail-panel[open] > summary { border-bottom: 1px solid var(--border); }
+    .detail-content { padding: 1.25rem 1.15rem; color: var(--text-2); }
+    .detail-content > :first-child { margin-top: 0; }
+    .detail-content > :last-child { margin-bottom: 0; }
+    .spec-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.4rem 2rem;
+      margin-top: 1rem;
+    }
+    .spec-grid h3 { margin: 0 0 0.35rem; font-size: 0.99rem; color: var(--text); }
+    .spec-grid p { margin: 0; }
+
+    /* Download band */
+    .download-strip {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem;
+    }
+    .dl-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: clamp(1.25rem, 2.5vw, 1.75rem);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 1.35rem;
+    }
+    .dl-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.35rem 0.75rem; align-items: baseline; }
+    .dl-card h3 { margin: 0; font-size: 1.18rem; }
+    .dl-size { font-size: 0.9rem; color: var(--muted); white-space: nowrap; }
+    .dl-card p { margin: 0.65rem 0 0; color: var(--text-2); }
+    .dl-card .btn { width: 100%; }
+    .download-note {
+      margin: 0 0 1.25rem;
+      padding: 0.9rem 1.1rem;
+      border-left: 3px solid var(--warn-border);
+      border-radius: 0 8px 8px 0;
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      font-size: 0.92rem;
+    }
+    .download-resources {
+      display: flex;
+      gap: 0.5rem 1.25rem;
+      flex-wrap: wrap;
+      margin: 1.15rem 0 0;
+      font-size: 0.92rem;
+    }
+    .download-resources a { text-decoration: underline; text-underline-offset: 2px; }
+    .hash {
+      display: block;
+      margin-top: 0.5rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.84rem;
+      color: var(--muted);
+      word-break: break-all;
+    }
+
+    /* Data Sources Table */
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.93rem;
+      min-width: 680px;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.85rem 1rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: var(--surface-soft);
+      font-weight: 600;
+      color: var(--text);
+    }
+    tr:last-child td { border-bottom: 0; }
+    td code {
+      background: var(--surface-soft);
+      padding: 0.1rem 0.35rem;
+      border-radius: 5px;
+      font-size: 0.84em;
+    }
+
+    /* Notice / Beta */
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem;
+      align-items: start;
+    }
+    .notice-box {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      border-radius: var(--radius);
+      padding: clamp(1.25rem, 2.5vw, 1.75rem);
+      color: var(--text-2);
+    }
+    .notice-box h3 { margin: 0 0 0.55rem; font-size: 1.11rem; color: var(--warn-text); }
+    .notice-box strong { color: var(--warn-text); }
+    .notice-box p { margin: 0 0 0.85rem; }
+    .notice-box p:last-child { margin-bottom: 0; }
+    .notice-box a { text-decoration: underline; text-underline-offset: 2px; }
+
+    /* Citation */
+    .cite-box {
+      background: var(--surface-soft);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.15rem;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      margin: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .copy-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      font-size: 0.88rem;
+    }
+    .copy-btn {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0.55rem 1rem;
+      font-family: inherit;
+      font-size: 0.86rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .copy-status { color: var(--teal); font-weight: 600; font-size: 0.85rem; }
+    .copy-status[data-state="error"] { color: var(--text-2); }
+
+    footer {
+      margin-top: clamp(4rem, 7vw, 6rem);
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      padding: 2.5rem 0 3rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    .footer-grid {
+      display: flex;
+      justify-content: space-between;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+    }
+    .footer-links {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .footer-note {
+      margin: 1.5rem 0 0;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+    }
+    .footer-note p { margin: 0; max-width: 102ch; }
+    .footer-note p + p { margin-top: 0.5rem; }
+
+    @media (max-width: 980px) {
+      .hero { padding-top: 2.75rem; }
+      .hero-grid { grid-template-columns: 1fr; gap: 2rem; }
+      h1 { max-width: 24ch; }
+      .hero-visual { max-width: 520px; }
+    }
+    @media (max-width: 880px) {
+      .two-col { grid-template-columns: 1fr; }
+      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .nav-links { gap: 0.85rem; font-size: 0.86rem; }
+      .steps { gap: 1.25rem; }
+      .step { grid-template-columns: 1fr; gap: 0.6rem; }
+    }
+    @media (max-width: 640px) {
+      :root { --scroll-offset: 112px; }
+      .container { width: calc(100% - 2rem); }
+      .nav {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0;
+        padding: 0.45rem 0 0.2rem;
+      }
+      .nav-links {
+        justify-content: space-between;
+        width: 100%;
+        gap: 0.15rem 0.5rem;
+      }
+      .hero { padding-top: 2rem; }
+      h1 { font-size: clamp(2rem, 8.6vw, 2.5rem); }
+      .cta-row { flex-direction: column; }
+      .cta-row .btn { width: 100%; }
+      .steps, .grid, .spec-grid, .download-strip { grid-template-columns: 1fr; }
+      .step { grid-template-columns: 36px minmax(0, 1fr); gap: 0.85rem; }
+      .stat-strip { grid-template-columns: 1fr 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .btn { transition: none; }
+      .btn:hover { transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#top">
+        <img src="assets/logo.png" alt="" width="30" height="30">
+        <span>Panex</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#download">Download</a>
+        <a href="#features">Features</a>
+        <a href="#data-sources">Data Sources</a>
+        <a href="#cite">Cite</a>
+        <a href="https://github.com/hilafrederick/Panex" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="container">
+      <section class="hero">
+        <div class="hero-grid">
+          <div>
+            <div class="pill"><span class="pill-dot"></span>Public beta pre-release &middot; v1.0.0-beta.1 &middot; Windows 10/11 x64</div>
+            <h1>Photon attenuation and cross-section studio</h1>
+            <p class="subtitle">
+              Calculate, visualize, and compare photon interaction cross sections, attenuation coefficients, shielding depths, effective atomic numbers (<em>Z</em><sub>eff</sub>), and gamma-ray buildup factors in a native Windows workspace built at <strong>DOST-PNRI</strong>.
+            </p>
+            <div class="cta-row">
+              <a class="btn btn-primary" href="https://github.com/hilafrederick/Panex/releases/download/v1.0.0-beta.1/Panex-v1.0.0-beta.1-win-x64-Setup.exe">
+                <span class="btn-label">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  Download Windows Installer
+                </span>
+                <span class="btn-meta">82.8 MiB</span>
+              </a>
+              <a class="btn btn-secondary" href="https://github.com/hilafrederick/Panex/releases/tag/v1.0.0-beta.1">
+                Release Notes
+              </a>
+            </div>
+            <div class="download-meta">
+              <p>Self-contained (<code>.NET 8</code> &amp; <code>Windows App SDK 1.8</code> bundled). No separate runtime needed.</p>
+              <p>Unsigned public beta binary &middot; <a href="https://github.com/hilafrederick/Panex/releases/download/v1.0.0-beta.1/SHA256SUMS.txt">Verify SHA-256 checksum</a> before running.</p>
+            </div>
+          </div>
+
+          <div class="hero-visual" aria-label="Panex overview">
+            <div class="hero-visual-inner">
+              <img class="hero-logo" src="assets/logo.png" alt="Panex Spectrum P-Ribbon logo" width="210" height="210">
+              <div class="stat-strip">
+                <div class="stat-tile">
+                  <span class="stat-val">Z = 1–100</span>
+                  <span class="stat-label">EPDL &amp; NIST XCOM</span>
+                </div>
+                <div class="stat-tile">
+                  <span class="stat-val">286 nuclides</span>
+                  <span class="stat-label">JENDL-5 photonuclear</span>
+                </div>
+                <div class="stat-tile">
+                  <span class="stat-val">528 materials</span>
+                  <span class="stat-label">ESTAR + PNNL-15870</span>
+                </div>
+                <div class="stat-tile">
+                  <span class="stat-val">6 physics tabs</span>
+                  <span class="stat-label">Live chart &amp; data table</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chip-strip" aria-label="Integrated libraries and stack">
+          <span class="chip">LLNL EPDL <span>EPICS2025</span></span>
+          <span class="chip">NIST XCOM <span>v3.1</span></span>
+          <span class="chip">JENDL-5 <span>Photonuclear</span></span>
+          <span class="chip">ANSI/ANS-6.4.3 <span>EBF &amp; EABF</span></span>
+          <span class="chip">NIST SRD-124 <span>117 entries</span></span>
+          <span class="chip">PNNL-15870 Rev. 2 <span>411 entries</span></span>
+        </div>
+
+        <!--
+        Drop-in Screenshot Showcase:
+        1. Save crisp captures into site/assets/ (e.g., screenshot-workspace.webp, screenshot-compare.webp, screenshot-table.webp)
+        2. Uncomment this block and update filenames/alt text/captions.
+        <div class="showcase" aria-label="Panex interface screenshots">
+          <div class="tabs" role="tablist" aria-label="Workspace views">
+            <button type="button" class="tab-btn" role="tab" aria-selected="true" aria-controls="panel-1" tabindex="0" id="tab-1">Cross Sections</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-2" tabindex="-1" id="tab-2">Comparison Mode</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-3" tabindex="-1" id="tab-3">Data Table</button>
+          </div>
+          <div class="shot-panel" id="panel-1" role="tabpanel" aria-labelledby="tab-1" tabindex="0">
+            <div class="shot-frame">
+              <img src="assets/screenshot-workspace.webp" alt="Panex main workspace screenshot" width="1600" height="960">
+            </div>
+            <div class="shot-caption">
+              <p><strong>Cross Section Studio:</strong> Interactive ScottPlot 5 chart with live EPDL/XCOM switching and component filters.</p>
+            </div>
+          </div>
+          <div class="shot-panel" id="panel-2" role="tabpanel" aria-labelledby="tab-2" tabindex="0" hidden>
+            <div class="shot-frame">
+              <img src="assets/screenshot-compare.webp" alt="Panex multi-material comparison screenshot" width="1600" height="960" loading="lazy">
+            </div>
+            <div class="shot-caption">
+              <p><strong>Comparison Mode:</strong> Overlay multiple materials side by side across all six physics tabs.</p>
+            </div>
+          </div>
+          <div class="shot-panel" id="panel-3" role="tabpanel" aria-labelledby="tab-3" tabindex="0" hidden>
+            <div class="shot-frame">
+              <img src="assets/screenshot-table.webp" alt="Panex physics data table screenshot" width="1600" height="960" loading="lazy">
+            </div>
+            <div class="shot-caption">
+              <p><strong>Data Table &amp; Export:</strong> Copy tab-delimited results using natural or custom energy lists (MeV).</p>
+            </div>
+          </div>
+        </div>
+        -->
+      </section>
+
+      <section id="quickstart">
+        <div class="section-head">
+          <h2>Quick Start</h2>
+          <p>Go from installer to plotted attenuation curves and exported tables in under a minute.</p>
+        </div>
+        <div class="steps">
+          <div class="step">
+            <div class="step-num">1</div>
+            <div>
+              <h3>Install &amp; Launch</h3>
+              <p>Run <code>Panex-v1.0.0-beta.1-win-x64-Setup.exe</code>, accept the Apache License 2.0 terms, and open <strong>Panex</strong> from the Start Menu or Desktop shortcut.</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">2</div>
+            <div>
+              <h3>Pick Library &amp; Material</h3>
+              <p>Select <strong>LLNL EPDL</strong> or <strong>NIST XCOM</strong> in the title bar. Create an element, compound, or mixture, or load from <em>ESTAR</em> and <em>PNNL-15870 Rev. 2</em>.</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">3</div>
+            <div>
+              <h3>Analyze, Compare &amp; Export</h3>
+              <p>Explore the six physics tabs, switch between <em>Chart</em> and <em>Data</em>, toggle <em>Compare</em> to overlay materials, and export <code>SVG</code>/<code>PNG</code> plots or clipboard tables.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="features">
+        <div class="section-head">
+          <h2>Key Capabilities</h2>
+          <p>Evaluated nuclear and atomic libraries, material composition tools, and synchronized plots in one desktop studio.</p>
+        </div>
+        <div class="grid">
+          <div class="card">
+            <h3 class="capability-heading">
+              <span class="capability-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                  <ellipse cx="12" cy="5.5" rx="7" ry="2.5"/>
+                  <path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/>
+                </svg>
+              </span>
+              <span>Dual Photoatomic Libraries</span>
+            </h3>
+            <p>Switch live between LLNL EPDL (EPICS2025) and NIST XCOM across Z = 1–100, with photoelectric subshells and edges.</p>
+          </div>
+          <div class="card">
+            <h3 class="capability-heading">
+              <span class="capability-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                  <ellipse cx="12" cy="12" rx="3.75" ry="9.4"/>
+                  <ellipse cx="12" cy="12" rx="3.75" ry="9.4" transform="rotate(60 12 12)"/>
+                  <ellipse cx="12" cy="12" rx="3.75" ry="9.4" transform="rotate(120 12 12)"/>
+                  <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/>
+                </svg>
+              </span>
+              <span>Photonuclear &amp; Isotopic Data</span>
+            </h3>
+            <p>Includes JENDL-5 photonuclear total photoabsorption (286 nuclides, MT=3 / MT=5) with per-isotope filtering.</p>
+          </div>
+          <div class="card">
+            <h3 class="capability-heading">
+              <span class="capability-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                  <path d="M12 3 21 8l-9 5-9-5 9-5Z"/>
+                  <path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>
+                </svg>
+              </span>
+              <span>Material Composer &amp; Libraries</span>
+            </h3>
+            <p>Build elements, formulas, or mixtures (atom or weight fraction), load 528 reference materials, and save custom entries.</p>
+          </div>
+          <div class="card">
+            <h3 class="capability-heading">
+              <span class="capability-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                  <path d="M3 3v18h18"/>
+                  <path d="m6 15 4-4 3 3 5-7 3 3"/>
+                </svg>
+              </span>
+              <span>Six Synchronized Physics Tabs</span>
+            </h3>
+            <p>Cross Section, Mass Attenuation, Linear Attenuation, Depths (MFP/HVL/TVL), Effective Z, and Buildup Factors.</p>
+          </div>
+          <div class="card">
+            <h3 class="capability-heading">
+              <span class="capability-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                  <path d="M4 18c2-9 5-12 8-12s6 3 8 12"/>
+                  <path d="M4 14c3-5 6-7 8-7s5 2 8 7" stroke-dasharray="3 2.5"/>
+                </svg>
+              </span>
+              <span>Multi-Material Comparison</span>
+            </h3>
+            <p>Overlay and tabulate checked materials side by side, including Direct and Interpolated <em>Z</em><sub>eff</sub> comparison methods.</p>
+          </div>
+          <div class="card">
+            <h3 class="capability-heading">
+              <span class="capability-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                  <path d="M12 3v12m0 0-4-4m4 4 4-4"/>
+                  <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+                </svg>
+              </span>
+              <span>Diagnostics &amp; Data Export</span>
+            </h3>
+            <p>Composition and absorption-edge inspectors, ScottPlot 5 crosshair, curve styling, SVG/PNG export, and clipboard tables.</p>
+          </div>
+        </div>
+
+        <details class="detail-panel" id="technical-specifications">
+          <summary>Technical specifications</summary>
+          <div class="detail-content">
+            <p>Panex is built with <strong>C# (.NET 8)</strong>, <strong>WinUI 3</strong> (Windows App SDK 1.8), <strong>CommunityToolkit.Mvvm</strong>, and <strong>ScottPlot 5</strong>. Reference datasets are bundled locally so all calculations run fully offline.</p>
+            <div class="spec-grid">
+              <div>
+                <h3>Cross-Section Models</h3>
+                <p><strong>LLNL EPDL (EPICS2025)</strong> (Z = 1–100, up to 100 GeV) with atomic photoelectric subshell curves and absorption edges. <strong>NIST XCOM</strong> (Z = 1–100, 1 keV – 100 GeV) implementing log-log cubic spline interpolation, threshold-reduced variables for pair/triplet production, and piecewise hybrid photoelectric interpolation.</p>
+              </div>
+              <div>
+                <h3>Attenuation &amp; Shielding Depths</h3>
+                <p>Mass attenuation (<code>cm²/g</code>), linear attenuation (<code>cm⁻¹</code>, when density <code>ρ &gt; 0</code>), and shielding depths (<code>cm</code>): Mean Free Path (<code>n = 1</code>), Half-Value Layer (<code>n = 2</code>), Tenth-Value Layer (<code>n = 10</code>), or arbitrary <em>n</em>-th value layers with selectable interaction components.</p>
+              </div>
+              <div>
+                <h3>Buildup Factors &amp; Effective Z</h3>
+                <p>Energy-dependent <em>Z</em><sub>eff</sub> (Direct &amp; Interpolated in Comparison Mode). ANSI/ANS-6.4.3 Geometric Progression (G-P) Exposure Buildup Factor (<strong>EBF</strong>), Energy Absorption Buildup Factor (<strong>EABF</strong>), and Equivalent Atomic Number (<strong><em>Z</em><sub>eq</sub></strong>) at user-defined MFP depths.</p>
+              </div>
+              <div>
+                <h3>Interactive Plots &amp; Export</h3>
+                <p>Log/linear X and Y axis toggles, interactive crosshair &amp; energy readout tooltip, major/minor gridlines, custom axis bounds, per-curve color/pattern/line-width styling, persistent Light/Dark theme, <code>SVG</code>/<code>PNG</code> export, and tab-delimited clipboard copy using either natural physics grids or custom energy lists (<code>MeV</code>).</p>
+              </div>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <section id="download">
+        <div class="section-head">
+          <h2>Download v1.0.0-beta.1</h2>
+          <p>Windows 10 (1809+) / Windows 11 x64. Self-contained installer; no separate .NET or Windows App SDK setup required.</p>
+        </div>
+        <p class="download-note"><strong>Public beta binaries are unsigned.</strong> Windows SmartScreen may display an &ldquo;unknown publisher&rdquo; prompt. Verify the SHA-256 checksum before running.</p>
+        <div class="download-strip">
+          <div class="dl-card">
+            <div>
+              <div class="dl-heading">
+                <h3>Windows Installer (x64)</h3>
+                <span class="dl-size">82.8 MiB</span>
+              </div>
+              <p>Inno Setup installer with Start Menu and optional Desktop shortcuts. Stores custom materials and preferences per user under <code>%LOCALAPPDATA%\Panex\</code>.</p>
+            </div>
+            <div>
+              <a class="btn btn-primary" href="https://github.com/hilafrederick/Panex/releases/download/v1.0.0-beta.1/Panex-v1.0.0-beta.1-win-x64-Setup.exe">Download Setup.exe</a>
+            </div>
+          </div>
+          <div class="dl-card">
+            <div>
+              <div class="dl-heading">
+                <h3>Source Code &amp; Packaging</h3>
+                <span class="dl-size">Apache-2.0</span>
+              </div>
+              <p>Clone from GitHub to inspect the code, run unit tests, or publish <code>win-x64</code>, <code>win-x86</code>, or <code>win-arm64</code> builds locally.</p>
+            </div>
+            <div>
+              <a class="btn btn-secondary" href="https://github.com/hilafrederick/Panex">View Source on GitHub</a>
+            </div>
+          </div>
+        </div>
+        <div class="download-resources">
+          <a href="https://github.com/hilafrederick/Panex/releases/tag/v1.0.0-beta.1">Release notes &amp; Assets</a>
+          <a href="https://github.com/hilafrederick/Panex/releases/download/v1.0.0-beta.1/SHA256SUMS.txt">SHA256SUMS.txt</a>
+          <a href="https://github.com/hilafrederick/Panex/blob/master/CHANGELOG.md">Changelog</a>
+          <a href="https://github.com/hilafrederick/Panex/issues/new/choose">Report Beta Feedback</a>
+        </div>
+        <details class="detail-panel" id="package-details">
+          <summary>Package details and SHA-256 verification</summary>
+          <div class="detail-content">
+            <p><code>Panex-v1.0.0-beta.1-win-x64-Setup.exe</code> (86,844,900 bytes / 82.8 MiB) bundles the self-contained <code>.NET 8</code> runtime, <code>Windows App SDK 1.8</code>, English-only resources, bundled nuclear/atomic/material datasets, <code>LICENSE</code>, and <code>NOTICE</code>.</p>
+            <span class="hash">SHA-256: 118716c3b7da4fa1abb01578ec7fb560a40144c9a41e8ac4b9131064593fceb3</span>
+            <p style="margin-top:0.9rem;">Verify in PowerShell from the folder containing your download:</p>
+            <pre class="cite-box">Get-FileHash .\Panex-v1.0.0-beta.1-win-x64-Setup.exe -Algorithm SHA256</pre>
+          </div>
+        </details>
+      </section>
+
+      <section id="data-sources">
+        <div class="section-head">
+          <h2>Scientific Data Sources</h2>
+          <p>All evaluated nuclear, atomic, and material datasets bundled under <code>Panex/Data/</code> are attributed in <a href="https://github.com/hilafrederick/Panex/blob/master/NOTICE">NOTICE</a>.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Dataset</th>
+                <th>Contents</th>
+                <th>Source &amp; Reference</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>PA_EPDL_2025/</code></td>
+                <td>Photoatomic cross sections &amp; subshell absorption edges (<code>Z = 1–100</code>)</td>
+                <td>LLNL Evaluated Photon Data Library (EPDL / EPICS2025)</td>
+              </tr>
+              <tr>
+                <td><code>PA_NIST_XCOM/</code></td>
+                <td>Photon cross sections, thresholds &amp; hybrid grids (<code>Z = 1–100</code>)</td>
+                <td>NIST XCOM v3.1 (M. J. Berger &amp; J. H. Hubbell, NBSIR-87)</td>
+              </tr>
+              <tr>
+                <td><code>PN_JENDL5/</code></td>
+                <td>Photonuclear total photoabsorption cross sections (<code>286</code> nuclides, <code>MT=3</code> / <code>MT=5</code>)</td>
+                <td>JENDL-5 Photonuclear Data File, JAEA Nuclear Data Center</td>
+              </tr>
+              <tr>
+                <td><code>ANSI_EBF.csv</code>, <code>ANSI_EABF.csv</code></td>
+                <td>G-P buildup factor parameters (<code>23</code> elements, <code>0.015–15.0 MeV</code>)</td>
+                <td>ANSI/ANS-6.4.3 Standard</td>
+              </tr>
+              <tr>
+                <td><code>Material_NIST-ESTAR.json</code></td>
+                <td>Reference elements &amp; compounds (<code>117</code> entries)</td>
+                <td><a href="https://dx.doi.org/10.18434/T4NC7P" target="_blank" rel="noopener">NIST SRD-124</a></td>
+              </tr>
+              <tr>
+                <td><code>Material_PNNL-15870-Rev2.json</code></td>
+                <td>Compendium material compositions (<code>411</code> entries)</td>
+                <td>Detwiler et al., <a href="https://doi.org/10.2172/1782721" target="_blank" rel="noopener">PNNL-15870 Rev. 2</a> (Apr. 2021)</td>
+              </tr>
+              <tr>
+                <td><code>Elements.csv</code>, <code>Isotopes.csv</code></td>
+                <td>Atomic weights (<code>100</code> elements) &amp; natural abundances/masses (<code>288</code> isotopes)</td>
+                <td>Standard elemental &amp; isotopic reference tables</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="licensing">
+        <div class="section-head">
+          <h2>Public Beta Status &amp; Licensing</h2>
+          <p>Feedback from researchers, engineers, educators, and students helps prepare Panex for its next stable release.</p>
+        </div>
+        <div class="two-col">
+          <div class="card">
+            <h3>Public beta testing</h3>
+            <p><code>v1.0.0-beta.1</code> is feature-complete for its planned 1.0 workflow and open for public testing, bug hunting, and numerical cross-checks.</p>
+            <p>Found an unexpected plot, UI edge case, or discrepancy against a reference table? <a href="https://github.com/hilafrederick/Panex/issues/new/choose">Open an issue</a> with the database, material, energy, and version.</p>
+            <p>For critical shielding or dosimetry work, always verify results independently against primary evaluated standards and reference tools.</p>
+          </div>
+          <div class="notice-box">
+            <h3>Licensing &amp; Third-Party Notices</h3>
+            <p><strong>Panex application source code:</strong> Licensed under the <a href="https://github.com/hilafrederick/Panex/blob/master/LICENSE">Apache License, Version 2.0</a>.</p>
+            <p>Bundled scientific reference datasets (<code>Panex/Data/</code>) and third-party NuGet libraries (<code>ScottPlot.WinUI</code>, <code>SkiaSharp</code>, <code>HarfBuzzSharp</code>, <code>CommunityToolkit.Mvvm</code>, <code>CommunityToolkit.WinUI</code>, <code>WinUIEx</code>, <code>Microsoft.Extensions.DependencyInjection</code>, and <code>Windows App SDK</code>) remain governed by their respective original terms, licenses, and citations.</p>
+            <p>See <a href="https://github.com/hilafrederick/Panex/blob/master/NOTICE">NOTICE</a> for complete attributions.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="cite">
+        <div class="section-head">
+          <h2>Citation</h2>
+          <p>If you use Panex in published research, teaching, or engineering reports, please cite Panex alongside the underlying nuclear, atomic, and material data libraries used in your calculation.</p>
+        </div>
+        <div class="copy-row">
+          <button class="copy-btn" type="button" id="copy-bibtex">Copy BibTeX</button>
+          <a class="copy-btn" href="https://github.com/hilafrederick/Panex/blob/master/CITATION.cff" style="text-decoration:none;">View CITATION.cff</a>
+          <span class="copy-status" id="copy-status" aria-live="polite"></span>
+        </div>
+        <details class="detail-panel" id="citation-details">
+          <summary>View BibTeX</summary>
+          <div class="detail-content">
+            <pre class="cite-box" id="bibtex">@software{Hila2026Panex,
+  author       = {Hila, Frederick C.},
+  title        = {{Panex}: Photon Attenuation \&amp; Cross-Section Studio},
+  year         = {2026},
+  version      = {1.0.0-beta.1},
+  organization = {Department of Science and Technology -- Philippine Nuclear Research Institute (DOST-PNRI)},
+  url          = {https://github.com/hilafrederick/Panex/releases/tag/v1.0.0-beta.1},
+  license      = {Apache-2.0}
+}</pre>
+          </div>
+        </details>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <strong>Panex</strong> &middot; Department of Science and Technology &mdash; Philippine Nuclear Research Institute (DOST-PNRI)<br>
+          Contact: <a href="mailto:fchila@pnri.dost.gov.ph">fchila@pnri.dost.gov.ph</a> &middot;
+          ORCID: <a href="https://orcid.org/0000-0002-4877-2187" target="_blank" rel="noopener">0000-0002-4877-2187</a>
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/hilafrederick/Panex">Repository</a>
+          <a href="https://github.com/hilafrederick/Panex/releases/tag/v1.0.0-beta.1">Releases</a>
+          <a href="https://github.com/hilafrederick/Panex/issues/new/choose">Issues &amp; feedback</a>
+          <a href="https://github.com/hilafrederick/Panex/blob/master/CONTRIBUTING.md">Contributing</a>
+          <a href="https://github.com/hilafrederick/Panex/blob/master/SECURITY.md">Security</a>
+          <a href="https://github.com/hilafrederick/Panex/blob/master/CHANGELOG.md">Changelog</a>
+          <a href="https://github.com/hilafrederick/Panex/blob/master/LICENSE">License</a>
+          <a href="https://github.com/hilafrederick/Panex/blob/master/NOTICE">Notice</a>
+        </div>
+      </div>
+      <div class="footer-note">
+        <p>Copyright &copy; 2026 Department of Science and Technology &mdash; Philippine Nuclear Research Institute (DOST-PNRI).</p>
+        <p>Primarily funded and monitored by the Department of Science and Technology &mdash; Philippine Council for Industry, Energy and Emerging Technology Research and Development (DOST-PCIEERD) under Project No. 1213067.</p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      // Screenshot tab switcher (activates automatically once the .showcase block is uncommented)
+      const tabs = Array.from(document.querySelectorAll('.tab-btn'));
+      if (tabs.length) {
+        function selectTab(selectedTab) {
+          tabs.forEach(function (tab) {
+            const selected = tab === selectedTab;
+            tab.setAttribute('aria-selected', String(selected));
+            tab.tabIndex = selected ? 0 : -1;
+            const panel = document.getElementById(tab.getAttribute('aria-controls'));
+            if (panel) panel.hidden = !selected;
+          });
+        }
+        tabs.forEach(function (tab, index) {
+          tab.addEventListener('click', function () { selectTab(tab); });
+          tab.addEventListener('keydown', function (event) {
+            let nextIndex;
+            switch (event.key) {
+              case 'ArrowLeft': nextIndex = (index + tabs.length - 1) % tabs.length; break;
+              case 'ArrowRight': nextIndex = (index + 1) % tabs.length; break;
+              case 'Home': nextIndex = 0; break;
+              case 'End': nextIndex = tabs.length - 1; break;
+              default: return;
+            }
+            event.preventDefault();
+            selectTab(tabs[nextIndex]);
+            tabs[nextIndex].focus();
+          });
+        });
+      }
+
+      const copyBtn = document.getElementById('copy-bibtex');
+      const status = document.getElementById('copy-status');
+      const bibtex = document.getElementById('bibtex');
+      if (copyBtn && bibtex) {
+        copyBtn.addEventListener('click', async function () {
+          status.textContent = '';
+          try {
+            await navigator.clipboard.writeText(bibtex.textContent);
+            status.dataset.state = 'success';
+            status.textContent = 'Copied to clipboard.';
+          } catch {
+            document.getElementById('citation-details').open = true;
+            status.dataset.state = 'error';
+            status.textContent = 'Could not copy automatically. Select and copy the BibTeX text.';
+          }
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

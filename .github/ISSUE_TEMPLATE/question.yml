@@ -1,0 +1,25 @@
+name: Question or Usage Help
+description: Ask about installation, material creation, data libraries, or result interpretation
+title: "[Question]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        New to Panex? Start with the [quick start](https://hilafrederick.github.io/Panex/#quickstart). Report security concerns privately using the [security policy](https://github.com/hilafrederick/Panex/security/policy).
+  - type: textarea
+    id: question
+    attributes:
+      label: What would you like help with?
+      description: Describe your question, material, or calculation in your own words.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Panex version (if known)
+      placeholder: "e.g., 1.0.0-beta.1 installer"
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context (optional)
+      description: Share relevant settings, database selection, or screenshots (remove private details).

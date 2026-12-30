@@ -1,0 +1,79 @@
+cff-version: 1.2.0
+title: "Panex: Photon Attenuation & Cross-Section Studio"
+message: "Please cite Panex alongside the underlying nuclear, atomic, and material reference libraries used in your calculation."
+type: software
+authors:
+  - given-names: Frederick C.
+    family-names: Hila
+    email: fchila@pnri.dost.gov.ph
+    orcid: "https://orcid.org/0000-0002-4877-2187"
+    affiliation: "Department of Science and Technology - Philippine Nuclear Research Institute (DOST-PNRI), Quezon City, Philippines"
+repository-code: "https://github.com/hilafrederick/Panex"
+url: "https://github.com/hilafrederick/Panex/releases/tag/v1.0.0-beta.1"
+license: Apache-2.0
+version: "1.0.0-beta.1"
+date-released: "2026-12-30"
+abstract: >-
+  Panex is a native Windows desktop application (C# / .NET 8, WinUI 3,
+  ScottPlot 5) for calculating, visualizing, and comparing photon interaction
+  cross sections, mass and linear attenuation coefficients, shielding depths
+  (MFP, HVL, TVL, and arbitrary n-th value layers), effective atomic numbers
+  (Zeff), and ANSI/ANS-6.4.3 geometric progression gamma-ray buildup factors
+  (EBF, EABF, Zeq). It integrates LLNL EPDL (EPICS2025) and NIST XCOM
+  photoatomic cross-section models, JENDL-5 photonuclear total photoabsorption
+  data, and NIST SRD-124 ESTAR and PNNL-15870 Rev. 2 material libraries.
+  The Apache License 2.0 applies to Panex application source code; bundled
+  datasets and third-party libraries remain governed by their own terms.
+keywords:
+  - photon attenuation
+  - cross sections
+  - radiation shielding
+  - NIST XCOM
+  - EPDL
+  - EPICS2025
+  - JENDL-5
+  - photonuclear
+  - buildup factor
+  - effective atomic number
+  - WinUI 3
+  - nuclear physics
+references:
+  - type: report
+    title: "XCOM: Photon Cross Sections on a Personal Computer"
+    authors:
+      - family-names: Berger
+        given-names: M. J.
+      - family-names: Hubbell
+        given-names: J. H.
+    institution:
+      name: "National Bureau of Standards / National Institute of Standards and Technology"
+    number: "NBSIR-87"
+  - type: dataset
+    title: "LLNL Evaluated Photon Data Library (EPDL / EPICS2025)"
+    authors:
+      - name: "Lawrence Livermore National Laboratory"
+  - type: dataset
+    title: "JENDL-5 Photonuclear Data File"
+    authors:
+      - name: "Japan Atomic Energy Agency (JAEA) Nuclear Data Center"
+  - type: standard
+    title: "Gamma-Ray Attenuation Coefficients and Buildup Factors for Engineering Materials (ANSI/ANS-6.4.3)"
+    authors:
+      - name: "American Nuclear Society"
+  - type: dataset
+    title: "NIST Standard Reference Database 124 (ESTAR)"
+    authors:
+      - name: "National Institute of Standards and Technology"
+    doi: "10.18434/T4NC7P"
+    url: "https://dx.doi.org/10.18434/T4NC7P"
+  - type: report
+    title: "Compendium of Material Composition Data for Radiation Transport Modeling"
+    authors:
+      - family-names: Detwiler
+        given-names: Rebecca S.
+    institution:
+      name: "Pacific Northwest National Laboratory"
+    number: "PNNL-15870 Rev. 2"
+    year: 2021
+    doi: "10.2172/1782721"
+    url: "https://doi.org/10.2172/1782721"

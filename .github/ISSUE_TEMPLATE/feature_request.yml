@@ -1,0 +1,24 @@
+name: Feature Request
+description: Suggest an enhancement, nuclear/atomic dataset, export format, or workflow improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Briefly describe the capability you would like to see.
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Research, engineering, or teaching use case
+      description: Explain how this would help your shielding, spectrometry, or photon-attenuation workflow.
+    validations:
+      required: false
+  - type: textarea
+    id: references
+    attributes:
+      label: References or specifications (optional)
+      description: Link relevant standards, evaluated data libraries, or benchmark papers.
